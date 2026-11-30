@@ -112,6 +112,8 @@
     [data-theme="light"] .theme-toggle .moon { display: block; }
     .hero-text { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0 26px 26px; max-width: 1100px; margin: 0 auto; }
     .status { display: inline-block; font-size: 12.5px; color: #fff; border: 1px solid rgba(255,255,255,.55); padding: 4px 10px 5px; margin-bottom: 14px; }
+    /* Same pending blue as the home page; the lighter one here, over the photo. */
+    .status.is-pending { color: #8fa9c4; border-color: #8fa9c4; }
     .address { font-family: 'Fraunces', Georgia, serif; font-weight: 360; font-variation-settings: "opsz" 144; font-size: clamp(40px, 9vw, 72px); line-height: 1; letter-spacing: -0.015em; color: #fff; }
     .area { font-family: 'Fraunces', Georgia, serif; font-style: italic; font-weight: 340; font-size: 18px; color: #d6d6d6; margin-top: 10px; }
 
@@ -389,6 +391,8 @@
       .hero-text { position: relative; left: auto; right: auto; bottom: auto; width: 38%; max-width: none; margin: 0; padding: 84px 40px 48px 6vw; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
       .address { font-size: clamp(40px, 4.2vw, 68px); color: var(--text); }
       .status { color: var(--text); border-color: var(--muted); }
+      .status.is-pending { color: #8fa9c4; border-color: #8fa9c4; }
+      [data-theme="light"] .status.is-pending { color: #3d6488; border-color: #3d6488; }
       .area { color: var(--muted); }
       .back { color: var(--text); filter: none; }
       .hx { display: block; align-self: stretch; margin-top: 34px; }

@@ -172,6 +172,10 @@ def area_of(location: dict) -> str | None:
     return area or location.get("city")
 
 
+# Compass status wording we show differently on the site.
+STATUS_LABELS = {"Option Period": "Option Pending"}
+
+
 def convert(listing: dict, *, rental: bool, size: str, count: int = 0) -> dict:
     """Map one Compass listing onto the listings.json schema."""
     location = listing.get("location") or {}
@@ -190,7 +194,8 @@ def convert(listing: dict, *, rental: bool, size: str, count: int = 0) -> dict:
         # lastKnown is the current ask (what the page shows); listed is the
         # original price, which differs once there has been a price cut.
         "price": price.get("lastKnown") or price.get("listed"),
-        "status": listing.get("localizedStatus"),
+        "status": STATUS_LABELS.get(listing.get("localizedStatus"),
+                                    listing.get("localizedStatus")),
         # The day the home went on the market. The renderer flags a home
         # listed within the last couple of weeks as "New"; it works out that
         # window itself, against the date the page is built, so this stays a

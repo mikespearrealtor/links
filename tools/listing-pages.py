@@ -271,6 +271,7 @@ def render(l: dict, map_html: str | None, others: str = "") -> str:
         "og_image": esc(og_image),
         "slides": "\n".join(slides),
         "status": esc(status_text),
+        "status_class": "" if status == "Active" else " is-pending",
         "address": esc(address),
         "area": esc(area),
         "solo": "" if grid else " solo",
