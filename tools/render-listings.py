@@ -48,6 +48,8 @@ import pathlib
 import re
 import sys
 
+from pageslug import page_slug
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 START = "<!-- listings:start"
 END = "<!-- listings:end -->"
@@ -405,7 +407,7 @@ def rank(listing: dict) -> tuple:
 def row_link(listing: dict) -> str:
     """The listing's own page (tools/listing-pages.py) when it has one, opened
     in the same tab; Compass in a new tab otherwise."""
-    slug = re.sub(r"[^a-z0-9]+", "-", (listing.get("address") or "").lower()).strip("-")
+    slug = listing.get("pageSlug")
     if slug and (REPO_ROOT / "homes" / slug / "index.html").exists():
         return f'href="/homes/{slug}/"'
     return f'href="{esc(listing["url"])}" target="_blank" rel="noopener"'
@@ -691,6 +693,10 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
         return "", set()
 
     live_points, live_off = plot(listings, geo, LIVE_DOT, frame)
+    # One home listed twice (for sale and for lease) is one dot, not two
+    # nudged side by side. Both rows share its key, so either one lights it.
+    live_points = list({point[2]: point for point in live_points}.values())
+    live_off = list({point[2]: point for point in live_off}.values())
     # No two listing dots overlap: neighbours sit side by side instead. A
     # moved dot carries its true spot (data-tx/ty) so the page can slide it
     # back as a zoom makes room.
@@ -705,6 +711,9 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
     # the map agrees with the row. Keyed by slug, the same as the pairing.
     pending = {geo_key(listing.get("url", "")) for listing in listings
                if not is_active(listing)} - {None, ""}
+    # A shared dot stays "for sale" colored while either listing is active.
+    pending -= {geo_key(listing.get("url", "")) for listing in listings
+                if is_active(listing)}
     statuses = sorted({listing["status"].strip() for listing in listings
                        if not is_active(listing)})
 
@@ -962,6 +971,8 @@ def main() -> None:
     raw_sales = load(pathlib.Path(args.sold), "sold.json")
     apply_corrections(raw_listings + raw_sales, corrections, geo)
     listings = screen(raw_listings, "listing", sold=False)
+    for listing in listings or []:
+        listing["pageSlug"] = page_slug(listing, listings)
     all_sales = screen(raw_sales, "sold", sold=True)
     sales = all_sales[:args.sold_limit]
 

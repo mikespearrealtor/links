@@ -26,6 +26,8 @@ import json
 import pathlib
 import re
 
+from pageslug import page_slug, slug_of
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://links.mikespear.com"
 PAGES = ROOT / "homes"
@@ -53,10 +55,6 @@ OUTSIDE = {"Pool", "Corner Lot", "Alley Access", "Outdoor Kitchen", "Balcony", "
            "Deck", "Patio", "Porch", "Private Yard", "Generator", "Gated"}
 
 esc = lambda s: html.escape(str(s), quote=True)
-
-
-def slug_of(address: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "-", address.lower()).strip("-")
 
 
 def place_of(url: str) -> tuple[str, str]:
@@ -170,10 +168,9 @@ def short_alt(alt: str, address: str, i: int) -> str:
     return alt if alt else (f"{address}" if i == 0 else f"{address}, photo {i + 1}")
 
 
-def render(l: dict, map_html: str | None, others: str = "") -> str:
+def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
     d = l.get("details") or {}
     address = l["address"]
-    slug = slug_of(address)
     city, zip_ = place_of(l.get("url", ""))
     rental = bool(l.get("rental"))
     status = l.get("status") or "Active"
@@ -320,7 +317,7 @@ def others_block(l: dict, listings: list[dict]) -> str:
         shots = o.get("photos") or ([{"src": o["photo"]}] if o.get("photo") else [])
         img = f'<img src="{esc(thumb_src(shots[0]))}" alt="" loading="lazy">' if shots else ""
         price = money(o["price"]) + ("/mo" if o.get("rental") else "")
-        tiles.append(f'<a href="/homes/{slug_of(o["address"])}/">{img}<div class="tx"><div class="ad">{esc(o["address"])}</div>'
+        tiles.append(f'<a href="/homes/{page_slug(o, listings)}/">{img}<div class="tx"><div class="ad">{esc(o["address"])}</div>'
                      f'<div class="pr">{price}</div><div class="sp">{sp}</div></div></a>')
     return ('\n  <section class="others" aria-label="Mike Spear’s other listings">\n'
             f'    <h2>Mike&rsquo;s other listings</h2>\n    <div class="ot">{"".join(tiles)}</div>\n  </section>\n')
@@ -358,9 +355,10 @@ def main() -> None:
     # each other's pages before they're written.
     listings = [l for l in listings if l.get("address")]
     for l in listings:
-        slug = slug_of(l["address"])
-        mp = MAPS / f"{slug}.html"
-        page = render(l, mp.read_text(encoding="utf-8") if mp.exists() else None, others_block(l, listings))
+        slug = page_slug(l, listings)
+        # The map is of the home, so a sale and a lease share one.
+        mp = MAPS / f"{slug_of(l['address'])}.html"
+        page = render(l, slug, mp.read_text(encoding="utf-8") if mp.exists() else None, others_block(l, listings))
         out = PAGES / slug / "index.html"
         out.parent.mkdir(exist_ok=True)
         old = out.read_text(encoding="utf-8") if out.exists() else None

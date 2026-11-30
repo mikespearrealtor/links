@@ -9,6 +9,7 @@ tools/*
 !tools/sold_history.py
 !tools/listing-map.py
 !tools/listing-pages.py
+!tools/pageslug.py
 !tools/listing-page.html
 !tools/font-widths.json
 !tools/landmarks.json
