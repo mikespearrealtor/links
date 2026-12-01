@@ -1303,7 +1303,9 @@
        and weight live here. */
     .map-frame {
       position: relative;
-      margin-top: 4px;
+      /* Roads run right to the frame's top edge, so it needs more air
+         under the heading than the bordered tiles do. */
+      margin-top: 14px;
       /* The frame is ~1.4:1, so on a narrow phone it would otherwise
          eat most of a screen. Capping the height keeps it a glance. */
       max-height: 62vh;
