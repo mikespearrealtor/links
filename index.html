@@ -2457,6 +2457,11 @@
           // scale and centre move, so the map zooms while its slot holds still.
           var base = map.getAttribute('viewBox').split(/\s+/).map(Number);
           var ratio = base[2] / base[3];
+          // Even at the right ratio, the box is rounded to 0.1 each frame, so
+          // the height it implies wobbles by a fraction of a pixel and the
+          // rows under the map shake while it eases. Pin the slot's shape to
+          // the default frame instead of whatever box is on screen.
+          map.style.aspectRatio = base[2] + ' / ' + base[3];
           var cur = base.slice();
           // Where the reader has put the map with the zoom buttons and a drag.
           // A row's off-map reveal pulls back from here and returns here.
