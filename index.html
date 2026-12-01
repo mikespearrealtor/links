@@ -2518,12 +2518,29 @@
           labels.forEach(function (l) {
             l._x = +l.getAttribute('x'); l._y = +l.getAttribute('y'); l._n = l.textContent.length;
           });
+          // The soft edge is a mask drawn in map units, so zoomed in it would
+          // sit out of frame and leave the roads cut off square. It follows
+          // the view instead, the same width on screen at every zoom.
+          var fade = map.querySelector('mask rect');
+          var soft = map.querySelector('filter[id^="msSoften"] feGaussianBlur');
+          function fadeAt(b) {
+            if (!fade || !soft) return;
+            var k = b[2] / base[2], v = b;
+            // Pulled back past the whole map, the fade stays on the map's edge.
+            if (k >= 1) { k = 1; v = base; }
+            fade.setAttribute('x', (v[0] + 4 * k).toFixed(2));
+            fade.setAttribute('y', (v[1] + 4 * k).toFixed(2));
+            fade.setAttribute('width', (v[2] - 8 * k).toFixed(2));
+            fade.setAttribute('height', (v[3] - 8 * k).toFixed(2));
+            soft.setAttribute('stdDeviation', (5 * k).toFixed(2));
+          }
           var mapW = 0;
           window.addEventListener('resize', function () { mapW = 0; setBox(cur); });
           var intro = null;
           function setBox(b) {
             map.setAttribute('viewBox', b[0].toFixed(1) + ' ' + b[1].toFixed(1) +
               ' ' + b[2].toFixed(1) + ' ' + b[3].toFixed(1));
+            fadeAt(b);
             // Only zooming in counter-scales. The reveal's pull-back keeps the
             // dots shrinking with the map, as it always has.
             var damp = Math.sqrt(Math.max(1, base[2] / b[2]));
