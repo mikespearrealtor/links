@@ -24,9 +24,10 @@
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/favicon.png">
 
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/fraunces-var.woff2">
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/fraunces-italic-var.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/inter-var.woff2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital@0;1&display=swap">
 
   <script type="application/ld+json">
   {
@@ -86,30 +87,6 @@
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    @font-face {
-      font-family: 'Fraunces';
-      font-style: normal;
-      font-weight: 300 600;
-      font-display: swap;
-      src: url('/fonts/fraunces-var.woff2') format('woff2');
-    }
-
-    @font-face {
-      font-family: 'Fraunces';
-      font-style: italic;
-      font-weight: 300 600;
-      font-display: swap;
-      src: url('/fonts/fraunces-italic-var.woff2') format('woff2');
-    }
-
-    @font-face {
-      font-family: 'Newsreader';
-      font-style: normal;
-      font-weight: 400;
-      font-display: swap;
-      src: url('/fonts/newsreader-var.woff2') format('woff2');
-    }
 
     @font-face {
       font-family: 'InterVar';
@@ -200,9 +177,9 @@
     /* ── Hero ── */
     .hero {
       position: relative;
-      height: 56vh;
-      height: 56svh;
-      min-height: 380px;
+      height: 50vh;
+      height: 50svh;
+      min-height: 340px;
       overflow: hidden;
     }
 
@@ -226,6 +203,28 @@
       opacity: 0.07;
     }
 
+    /* Phones: the photo melts into the page and the logo overlaps it. The
+       isolation keeps the fade's z-index inside the hero, so the content that
+       follows paints over it. */
+    @media (max-width: 899px) {
+      .hero { isolation: isolate; }
+
+      .hero::before {
+        content: '';
+        position: absolute;
+        inset: auto 0 -1px;
+        height: 48%;
+        z-index: 1;
+        pointer-events: none;
+        background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 12%, transparent) 25%, color-mix(in srgb, var(--bg) 45%, transparent) 50%, color-mix(in srgb, var(--bg) 82%, transparent) 75%, var(--bg));
+      }
+
+      .content {
+        position: relative;
+        margin-top: -64px;
+      }
+    }
+
     /* ── Masthead ── */
     .content {
       padding: 0 26px 44px;
@@ -233,30 +232,41 @@
     }
 
     .name {
-      font-family: 'Fraunces', Georgia, serif;
-      font-weight: 360;
-      font-variation-settings: "opsz" 144;
-      font-size: clamp(64px, 19.5vw, 88px);
-      line-height: 0.95;
-      letter-spacing: -0.015em;
-      margin-top: -0.98em;
-      position: relative;
-      z-index: 2;
+      display: flex;
+      align-items: center;
+      font-family: 'Libre Caslon Display', Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(28px, 9vw, 36px);
+      line-height: 1.5;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
     }
+
+    .name-mark {
+      flex: none;
+      width: 74px;
+      height: 112px;
+      fill: currentColor;
+    }
+
+    .name-rule {
+      flex: none;
+      width: 1px;
+      height: 96px;
+      margin: 0 clamp(12px, 4vw, 20px);
+      background: currentColor;
+    }
+
+    .name-words { -webkit-text-stroke: 0.5px currentColor; }
 
     .name .mask {
       display: block;
       overflow: hidden;
-      padding-bottom: 0.16em;
-      margin-bottom: -0.16em;
     }
 
     .name .line {
       display: block;
     }
-
-    .name .l1 { color: var(--over-photo); }
-    .name .l2 { color: var(--text); }
 
     .eyebrow {
       font-size: 10.5px;
@@ -272,9 +282,9 @@
     .eb-loc { display: block; }
 
     .tagline {
-      font-family: 'Fraunces', Georgia, serif;
+      font-family: 'Libre Caslon Text', Georgia, serif;
       font-style: italic;
-      font-weight: 340;
+      font-weight: 400;
       font-size: 16px;
       color: var(--muted);
       margin-top: 18px;
@@ -436,21 +446,20 @@
       margin-top: 46px;
     }
 
-    /* Section titles in Newsreader, sentence case - a quieter serif than
-       the Fraunces name, and narrow enough that the long listing headings
-       hold one line. The heading and the space above it do the separating. */
+    /* Section titles in Libre Caslon Text, sentence case - a sturdier cut of
+       the logo's face, sized so the long listing headings hold one line on
+       desktop. The heading and the space above it do the separating. */
     .label {
-      font-family: 'Newsreader', Georgia, serif;
-      font-optical-sizing: auto;
+      font-family: 'Libre Caslon Text', Georgia, serif;
       font-weight: 400;
-      font-size: 25px;
+      font-size: 23px;
       line-height: 1.2;
       color: var(--text);
       margin-bottom: 6px;
     }
 
     @media (max-width: 899px) {
-      .label { font-size: 22px; }
+      .label { font-size: 21px; }
     }
 
     /* ── Profile tiles ── */
@@ -551,6 +560,7 @@
 
     @media (max-width: 355px) {
       .tiles { grid-template-columns: 1fr; }
+      .tagline { font-size: 14px; }
     }
 
     /* Short phone screens: give the hero less height and tighten the masthead
@@ -558,8 +568,8 @@
        narrow viewports so short desktop windows keep the split layout. */
     @media (max-width: 899px) and (max-height: 700px) {
       .hero {
-        height: 48vh;
-        height: 48svh;
+        height: 46vh;
+        height: 46svh;
         min-height: 300px;
       }
 
@@ -1039,8 +1049,8 @@
     }
 
     .qr-title {
-      font-family: 'Fraunces', Georgia, serif;
-      font-weight: 380;
+      font-family: 'Libre Caslon Text', Georgia, serif;
+      font-weight: 400;
       font-size: 24px;
       letter-spacing: -0.01em;
       margin-bottom: 6px;
@@ -1189,12 +1199,7 @@
         max-width: 640px;
       }
 
-      .name {
-        font-size: clamp(88px, 9.5vw, 140px);
-        margin-top: 0;
-      }
-
-      .name .l1 { color: var(--text); }
+      .name { margin-top: 26px; }
 
       .theme-toggle {
         color: var(--muted);
@@ -1231,6 +1236,10 @@
       [data-anim] .hero img {
         animation: hero-settle 1.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
       }
+      [data-anim] .name-mark, [data-anim] .name-rule {
+        animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      }
+      [data-anim] .name-rule { animation-delay: 0.1s; }
       [data-anim] .name .line {
         animation: line-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) backwards;
       }
@@ -1772,7 +1781,16 @@
 
     <main class="content">
 
-      <h1 class="name"><span class="mask"><span class="line l1">Mike</span></span><span class="mask"><span class="line l2">Spear</span></span></h1>
+      <h1 class="name">
+        <svg class="name-mark" viewBox="16 22 848 1284" aria-hidden="true">
+          <path d="M86 36H204L412 497L458 600L478 551L497 555L419 754H413L300 506L130 132C112 321 75 622 94 804H33C69 620 90 324 111 88Z"/>
+          <path d="M679 37H778L849 804H741L677 102L512 517L498 499L676 48Z"/>
+          <path d="M400 500C462 495 504.9 507.4 542 516C582.9 525.5 614 543 641 555L620 615C585 570 513 524 423 515Z"/>
+          <path d="M275 531L290 567C275 580 256 616 259 656C263 709 286.5 744.4 354 785C386.8 804.7 421.3 819.5 471 843C600.2 904 669.3 960 672 1064C675.5 1201.1 560 1292.4 424 1292C326 1291.7 244 1270 170 1236L189 1168C232 1225 334 1275 424 1275C526 1275 599.1 1214 598 1124C597 1035.9 539.9 987.6 419 938C370.7 918.2 325.3 898.2 279 868C217 827.5 181.5 775 182 700C182.5 632 218 570 275 538Z"/>
+        </svg>
+        <span class="name-rule" aria-hidden="true"></span>
+        <span class="name-words"><span class="mask"><span class="line l1">Mike</span></span> <span class="mask"><span class="line l2">Spear</span></span></span>
+      </h1>
       <p class="tagline">
         <button class="tagline-toggle" id="taglineToggle" type="button"
                 aria-expanded="false" aria-controls="polaroid">Thirty-five years of Houston real estate</button>
