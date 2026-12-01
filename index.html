@@ -1208,6 +1208,11 @@
 
       .theme-toggle:hover { color: var(--text); }
 
+      /* "Current listings in Houston, by Mike Spear" must hold one line: it
+         is about 20 times the font size wide, and the column is as narrow as
+         440px on big screens and 396px at the 900px breakpoint. */
+      .label { font-size: min(21px, calc((56vw - 2 * max(48px, 6vw)) / 20.4)); }
+
       .group { margin-top: 40px; }
       /* The small, light tagline doesn't hold an edge like a row of buttons
          does, so a full section gap under it reads as a hole. */
