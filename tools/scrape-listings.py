@@ -402,7 +402,7 @@ def fetch_image(url: str, timeout: int) -> bytes:
 
 
 def mirror_photos(listings: list[dict], folder: pathlib.Path, size: str,
-                  timeout: int, thumb_size: str = "") -> None:
+                  timeout: int, thumb_size: str = "", mid_size: str = "") -> None:
     """Copy each listing's gallery photos onto our own server.
 
     Files are named after Compass's content hash, so:
@@ -456,6 +456,13 @@ def mirror_photos(listings: list[dict], folder: pathlib.Path, size: str,
             thumb = mirror(shot, thumb_size, address) if thumb_size else None
             if thumb:
                 record["thumb"] = thumb
+            # A middle size for the hero only (the first photo): a phone
+            # showing it full-bleed needs ~1300px, and the 2048px copy is
+            # roughly three times the bytes of this one.
+            if mid_size and not resolved:
+                mid = mirror(shot, mid_size, address)
+                if mid:
+                    record["mid"] = mid
             resolved.append(record)
         if resolved:
             listing["photos"] = resolved
@@ -520,6 +527,10 @@ def main() -> None:
                         help="WxH box for the small copy of each mirrored "
                              "photo, used by the photo strip and tiles "
                              "('' to skip)")
+    parser.add_argument("--mid-size", default="1280x960",
+                        help="WxH box for a middle-sized copy of each "
+                             "listing's first photo, for the hero on phones "
+                             "('' to skip)")
     parser.add_argument("--timeout", type=int, default=45, help="HTTP timeout in seconds")
     parser.add_argument("--dry-run", action="store_true",
                         help="print the JSON instead of writing it")
@@ -546,7 +557,8 @@ def main() -> None:
             listing.pop("photos", None)
     elif args.photo_count > 0:
         mirror_photos(listings, REPO_ROOT / "listing-photos",
-                      args.gallery_size, args.timeout, args.thumb_size)
+                      args.gallery_size, args.timeout, args.thumb_size,
+                      args.mid_size)
     save(listings, pathlib.Path(args.out), "listing", args)
 
     # Additive: a change to the Transactions section must never cost us the

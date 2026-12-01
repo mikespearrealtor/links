@@ -153,6 +153,88 @@ def features_line(feats: list[str]) -> str:
     return f'        <p class="feat">{" ".join(parts)}</p>\n' if parts else ""
 
 
+# ── Smaller map markup ──
+# The neighbourhood maps are drawn in absolute coordinates ("M3238,368L3245,
+# 370..."), most of a megabyte per page. Writing each line as offsets from
+# the point before ("M3238 368l7 2...") draws exactly the same shape in about
+# half the bytes. Every subpath keeps an absolute start, so float rounding
+# can't build up along a long path. Anything but plain M/L/Z with at most one
+# decimal is left exactly as it was.
+_PATH_D = re.compile(r'(\sd=")([^"]*)(")')
+_PATH_OK = re.compile(r"^[MLZ0-9.,\s-]*$")
+_PATH_TOK = re.compile(r"[MLZ]|-?\d+(?:\.\d+)?")
+
+
+def _tenths(n: str) -> int:
+    neg = n.startswith("-")
+    whole, _, frac = n.lstrip("-").partition(".")
+    t = int(whole) * 10 + (int(frac) if frac else 0)
+    return -t if neg else t
+
+
+def _num(t: int) -> str:
+    q, r = divmod(abs(t), 10)
+    body = str(q) if not r else f"{q if q else ''}.{r}"
+    return ("-" if t < 0 else "") + body
+
+
+def _join(nums: list[str]) -> str:
+    """Numbers with only the separators SVG needs: none before a minus
+    sign, or before ".5" when the number in front already has its point."""
+    out = []
+    prev = ""
+    for n in nums:
+        if out and not n.startswith("-") and not (n.startswith(".") and "." in prev):
+            out.append(" ")
+        out.append(n)
+        prev = n
+    return "".join(out)
+
+
+def compact_path(d: str) -> str:
+    if not _PATH_OK.match(d) or re.search(r"\.\d\d|(?<!\d)\.", d):
+        return d
+    toks = _PATH_TOK.findall(d)
+    out, i = [], 0
+    start = cur = None
+    deltas: list[str] = []
+
+    def flush():
+        if deltas:
+            out.append("l" + _join(deltas))
+            deltas.clear()
+
+    while i < len(toks):
+        c = toks[i]
+        if c == "Z":
+            flush()
+            out.append("z")
+            cur = start
+            i += 1
+            continue
+        if c not in ("M", "L") or i + 2 >= len(toks) or toks[i + 1] in "MLZ" or toks[i + 2] in "MLZ":
+            return d
+        x, y = _tenths(toks[i + 1]), _tenths(toks[i + 2])
+        i += 3
+        # Repeated pairs after a command (implicit repeats) are not used
+        # by these maps; bail out rather than guess.
+        if i < len(toks) and toks[i] not in "MLZ":
+            return d
+        if c == "M" or cur is None:
+            flush()
+            out.append("M" + _join([_num(x), _num(y)]))
+            start = (x, y)
+        else:
+            deltas += [_num(x - cur[0]), _num(y - cur[1])]
+        cur = (x, y)
+    flush()
+    return "".join(out)
+
+
+def compact_paths(html: str) -> str:
+    return _PATH_D.sub(lambda m: m.group(1) + compact_path(m.group(2)) + m.group(3), html)
+
+
 def photo_src(p: dict) -> str:
     return "/" + p["src"].lstrip("/")
 
@@ -161,6 +243,25 @@ def thumb_src(p: dict) -> str:
     """The scraper's small copy where there is one: a 2048px photo shown
     at ~100px comes out jagged, and costs 20x the bytes."""
     return "/" + (p.get("thumb") or p["src"]).lstrip("/")
+
+
+def hero_srcset(p: dict) -> str:
+    """srcset/sizes for the hero, so a phone is not sent the 2048px photo.
+
+    On a computer the photo fills the right two thirds of a 90vh-tall band
+    with cover, so it is the wider of 66vw and 135vh (3:2). On a phone it is
+    62vh tall, so truly ~93vh wide - but most of that is cropped off the
+    sides, and browsers take the smallest copy at least that sharp, which
+    would hand every 2x phone the 2048px file again. 75vh keeps 2x phones
+    on the 1280px copy (about 1.6 pixels per point, under a dark fade) and
+    still gives 3x phones the full one. Listings mirrored before the mid
+    size existed get no srcset."""
+    if not p.get("mid") or not p.get("thumb"):
+        return ""
+    sizes = [(p["thumb"], 640), (p["mid"], 1280), (p["src"], 2048)]
+    srcset = ", ".join(f'/{esc(u.lstrip("/"))} {w}w' for u, w in sizes)
+    return (f' srcset="{srcset}"'
+            ' sizes="(min-width: 900px) max(66vw, 135vh), max(100vw, 75vh)"')
 
 
 def short_alt(alt: str, address: str, i: int) -> str:
@@ -187,7 +288,7 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
     # grid beside the facts.
     slides = []
     if photos:
-        slides.append(f'      <img class="slide" src="{esc(photo_src(photos[0]))}" alt="{esc(short_alt(photos[0].get("alt"), address, 0))}">')
+        slides.append(f'      <img class="slide" src="{esc(photo_src(photos[0]))}"{hero_srcset(photos[0])} alt="{esc(short_alt(photos[0].get("alt"), address, 0))}" fetchpriority="high">')
     elif l.get("photo"):
         slides.append(f'      <img class="slide" src="{esc(l["photo"])}" alt="{esc(address)}">')
 
@@ -256,6 +357,7 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
         # Phones swipe across the computer map now, so the separate phone
         # map (~30 KB) is left out of the page.
         map_html = re.sub(r'<svg class="lm-tall".*?</svg>', "", map_html, flags=re.S)
+        map_html = compact_paths(map_html)
         map_block = f'\n  <section class="hood">\n{map_html}  </section>\n'
 
     page = TEMPLATE

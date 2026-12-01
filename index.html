@@ -25,9 +25,6 @@
   <link rel="apple-touch-icon" href="/favicon.png">
 
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/inter-var.woff2">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital@0;1&display=swap">
 
   <script type="application/ld+json">
   {
@@ -94,6 +91,40 @@
       font-weight: 400 600;
       font-display: swap;
       src: url('/fonts/inter-var.woff2') format('woff2');
+    }
+
+    /* Libre Caslon, served from here rather than Google Fonts: their
+       stylesheet blocked the first paint behind two extra connections.
+       Google's latin and latin-ext files, with Google's own ranges. */
+    @font-face {
+      font-family: 'Libre Caslon Display'; font-style: normal; font-weight: 400; font-display: swap;
+      src: url('/fonts/libre-caslon-display-latin.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'Libre Caslon Display'; font-style: normal; font-weight: 400; font-display: swap;
+      src: url('/fonts/libre-caslon-display-latin-ext.woff2') format('woff2');
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+    @font-face {
+      font-family: 'Libre Caslon Text'; font-style: normal; font-weight: 400; font-display: swap;
+      src: url('/fonts/libre-caslon-text-latin.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'Libre Caslon Text'; font-style: normal; font-weight: 400; font-display: swap;
+      src: url('/fonts/libre-caslon-text-latin-ext.woff2') format('woff2');
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    }
+    @font-face {
+      font-family: 'Libre Caslon Text'; font-style: italic; font-weight: 400; font-display: swap;
+      src: url('/fonts/libre-caslon-text-italic-latin.woff2') format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    @font-face {
+      font-family: 'Libre Caslon Text'; font-style: italic; font-weight: 400; font-display: swap;
+      src: url('/fonts/libre-caslon-text-italic-latin-ext.woff2') format('woff2');
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
     }
 
     :root {
@@ -1738,17 +1769,22 @@
     [data-theme="light"] .map-tag .bx { stroke: none; filter: drop-shadow(0 0.5px 1.3px rgba(0,0,0,.38)); }
     .map-tag, .hd { transform-box: fill-box; }
     .map-tag { transform-origin: 50% 100%; }
-    .map:not(.intro-wait):not(.intro-on) .map-tags { display: none; }
-    .intro-wait .map-tag, .intro-wait .hd { opacity: 0; }
+    .map:not(.intro-wait):not(.intro-on) .map-tags,
+    .map.tags-done .map-tags { display: none; }
+    .intro-wait .map-tag, .intro-wait .hd, .intro-on .hd { opacity: 0; }
     .intro-on .map-tag {
       animation: tagIn 900ms cubic-bezier(0.22, 1, 0.36, 1) both,
                  tagOut 420ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
       animation-delay: var(--d), var(--m);
     }
-    .intro-on .hd {
+    /* The script hands each dot .in when its turn comes and .done once it
+       has landed. Hundreds of delayed animations all running at once cost a
+       slow phone every frame of the opening, waiting ones included; this way
+       only the few dots actually moving are animating. */
+    .intro-on .hd.in {
       animation: dotIn var(--dd, 600ms) cubic-bezier(0.22, 1, 0.36, 1) both;
-      animation-delay: var(--d, 0ms);
     }
+    .intro-on .hd.done { animation: none; opacity: 1; }
     @keyframes tagIn  { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
     @keyframes tagOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.12); visibility: hidden; } }
     .map .map-label.is-cut { opacity: 0; }
@@ -1781,7 +1817,9 @@
       <picture>
         <!-- The desktop hero is a 44vw column, 100vh tall, filled with cover:
              whichever is wider of 44vw and 80vh (the photo is 4:5) sets its width. -->
+        <source media="(min-width: 900px)" type="image/webp" srcset="/hero-portrait-1000.webp 1000w, /hero-portrait-1300.webp 1300w, /hero-portrait.webp 1600w" sizes="max(44vw, 80vh)">
         <source media="(min-width: 900px)" srcset="/hero-portrait-1000.jpg 1000w, /hero-portrait-1300.jpg 1300w, /hero-portrait.jpg 1600w" sizes="max(44vw, 80vh)">
+        <source type="image/webp" srcset="/hero-750.webp 750w, /hero-1100.webp 1100w, /hero.webp 1600w" sizes="100vw">
         <img src="/hero.jpg" srcset="/hero-750.jpg 750w, /hero-1100.jpg 1100w, /hero.jpg 1600w" sizes="100vw" alt="Mike Spear" width="1600" height="1600" fetchpriority="high" decoding="async">
       </picture>
     </div>
@@ -1821,12 +1859,12 @@
         <h2 class="label">Profiles</h2>
         <div class="tiles">
           <a class="tile" href="https://www.compass.com/agents/mike-spear/" target="_blank" rel="noopener">
-            <img class="tile-logo compass-mark" src="/compass-logo.png" alt="Compass">
+            <img class="tile-logo compass-mark" src="/compass-logo-sm.png" alt="Compass" width="475" height="64">
             <span class="tile-sub">Agent profile</span>
             <svg class="arr" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
           </a>
           <a class="tile" href="https://www.har.com/mike-spear/listings_spear" target="_blank" rel="noopener">
-            <img class="tile-logo har-mark" src="/har-logo.png" alt="HAR.com">
+            <img class="tile-logo har-mark" src="/har-logo-sm.png" alt="HAR.com" width="400" height="68">
             <span class="tile-sub">Listings &amp; recent sales</span>
             <svg class="arr" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
           </a>
@@ -2740,22 +2778,29 @@
             });
             var pile = [], rest = [];
             dots.forEach(function (d) {
-              if (d.first !== null) { set(d.el, '--d', tagEnd[d.first] + 200); set(d.el, '--dd', 500); }
+              if (d.first !== null) { d.at = tagEnd[d.first] + 200; set(d.el, '--dd', 500); }
               else (inBox(d) ? pile : rest).push(d);
             });
             pile.forEach(function (d, i) {
-              set(d.el, '--d', morphAt + 150 + i * PILE_SPAN / Math.max(1, pile.length - 1));
+              d.at = morphAt + 150 + i * PILE_SPAN / Math.max(1, pile.length - 1);
             });
             var zoomAt = morphAt + 150 + PILE_SPAN + DOT_DUR * 0.6 + HOLD;
             rest.forEach(function (d, i) {
-              set(d.el, '--d', zoomAt + ZOOM_DUR + AFTER + i * REST_SPAN / Math.max(1, rest.length - 1));
+              d.at = zoomAt + ZOOM_DUR + AFTER + i * REST_SPAN / Math.max(1, rest.length - 1);
             });
             var endAt = zoomAt + ZOOM_DUR + AFTER + REST_SPAN + DOT_DUR;
+            // Landing order, for the feed in play().
+            var queue = dots.slice().sort(function (a, b) { return a.at - b.at; });
+            function landed(e) {
+              if (e.target.classList.contains('hd')) e.target.classList.add('done');
+            }
 
-            var timers = [], iraf = null, io = null;
+            var timers = [], iraf = null, fraf = null, io = null;
             function stop() {
               timers.forEach(clearTimeout);
               if (iraf) cancelAnimationFrame(iraf);
+              if (fraf) cancelAnimationFrame(fraf);
+              hist.removeEventListener('animationend', landed);
               if (io) io.disconnect();
               intro = null;
               map.classList.remove('intro-wait', 'intro-on');
@@ -2771,6 +2816,15 @@
             function play() {
               map.classList.remove('intro-wait');
               map.classList.add('intro-on');
+              // Each dot starts the frame its time comes, measured from the
+              // same moment the tags' CSS delays are.
+              hist.addEventListener('animationend', landed);
+              var qi = 0, f0 = performance.now();
+              (function feed(now) {
+                var t = now - f0;
+                while (qi < queue.length && queue[qi].at <= t) queue[qi++].el.classList.add('in');
+                fraf = qi < queue.length ? requestAnimationFrame(feed) : null;
+              })(f0);
               timers.push(setTimeout(function () {
                 var t0 = performance.now();
                 (function tick(now) {
@@ -2781,6 +2835,13 @@
                   iraf = k < 1 ? requestAnimationFrame(tick) : null;
                 })(t0);
               }, zoomAt));
+              // Shrunk-away tags are invisible but still laid out, and SVG
+              // text is re-shaped on every frame the zoom changes its scale.
+              var tagsGone = 0;
+              for (var k in tagEnd) tagsGone = Math.max(tagsGone, tagEnd[k]);
+              timers.push(setTimeout(function () {
+                map.classList.add('tags-done');
+              }, tagsGone + TAG_OUT + 50));
               timers.push(setTimeout(stop, endAt));
             }
             io = new IntersectionObserver(function (es) {
@@ -2901,8 +2962,12 @@
     // Live-listing pulses, one dot at a time, in listing order.
     (function () {
       if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // Only while the map is on screen and the tab is showing: an animated
+      // ring re-renders the whole map every frame, which on a phone is
+      // battery and frame time spent on something nobody can see.
       document.querySelectorAll('svg.map').forEach(function (map) {
-        var rings = map.querySelectorAll('.map-pulse'), i = 0;
+        var rings = map.querySelectorAll('.map-pulse'), i = 0, timer = null;
+        var seen = !('IntersectionObserver' in window);
         if (!rings.length) return;
         function next() {
           var el = rings[i % rings.length];
@@ -2911,8 +2976,25 @@
           el.classList.add('is-on');
           i++;
         }
-        next();
-        setInterval(next, 2200);
+        function run() {
+          var go = seen && !document.hidden;
+          if (go && !timer) {
+            next();
+            timer = setInterval(next, 2200);
+          } else if (!go && timer) {
+            clearInterval(timer);
+            timer = null;
+            rings.forEach(function (r) { r.classList.remove('is-on'); });
+          }
+        }
+        if (!seen) {
+          new IntersectionObserver(function (es) {
+            seen = es[es.length - 1].isIntersecting;
+            run();
+          }).observe(map);
+        }
+        document.addEventListener('visibilitychange', run);
+        run();
       });
     })();
   </script>
