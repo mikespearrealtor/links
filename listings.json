@@ -469,7 +469,7 @@
     "area": "Richmond Place",
     "baths": 1,
     "sqft": 400,
-    "price": 1400,
+    "price": 1300,
     "status": "Active",
     "listedDate": "2026-10-23",
     "url": "https://www.compass.com/homedetails/1901-Richmond-Ave-Unit-44-Houston-TX-77098/2K403E_pid/",
@@ -530,7 +530,7 @@
       "lotSqft": 25874,
       "yearBuilt": 1960,
       "garage": 0,
-      "pricePerSqft": 4,
+      "pricePerSqft": 3,
       "features": [
         "Corner Lot"
       ]
