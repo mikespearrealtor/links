@@ -914,23 +914,18 @@
     a.row.is-pending .row-sub { opacity: 0.8; }
     a.row.is-pending .row-main::after { background: var(--pending); }
 
-    /* "New" flag beside a freshly listed home. The page's one accent hue, as
-       a hairline pill so it reads as a tag and not another word in the
-       address. Stamped by tools/render-listings.py on listings within
-       NEW_DAYS of the build date. */
+    /* "New" beside a freshly listed home: plain bold text, smaller than the
+       address so it reads as a note on it. Stamped by
+       tools/render-listings.py on listings within NEW_DAYS of the build
+       date. */
+    .row-tail { white-space: nowrap; }
     .row-new {
       display: inline-block;
-      margin-left: 9px;
-      padding: 1px 7px 0;
-      font-size: 9.5px;
+      margin-left: 8px;
+      font-size: 12.5px;
       font-weight: 600;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      line-height: 1.6;
-      color: var(--hint);
-      border: 1px solid var(--hint);
-      border-radius: 999px;
-      vertical-align: 3px;
+      color: var(--text);
+      vertical-align: 2px;
       white-space: nowrap;
     }
 
@@ -1319,11 +1314,21 @@
       font-size: 11px;
       color: var(--sub);
     }
+    /* Open house: a small solid block in the page's own ink, inverted. */
     .oh-when {
       display: block;
+      width: fit-content;
+      padding: 2px 7px 1px;
       font-size: 11.5px;
-      color: var(--hint);
-      margin-top: 3px;
+      font-weight: 500;
+      color: var(--bg);
+      background: var(--text);
+      border-radius: 3px;
+      margin-top: 6px;
+    }
+    a.row.is-pending .oh-when {
+      color: var(--bg);
+      background: var(--pending);
     }
 
     /* ── Map ───────────────────────────────────────────────────
@@ -1969,11 +1974,11 @@
           <span class="row-price">$590,000</span>
         </a>
         <a class="row" data-home="126-N-Sidney-St-Houston-TX-77003" href="/homes/126-sidney-street/">
-          <span class="row-text"><span class="row-main">126 Sidney Street</span><span class="row-new">New</span><span class="row-sub">Greater East End &middot; 3 bd &middot; 3.5 ba &middot; 2,248 sqft</span><span class="oh-when">Open Sunday, December 6 &middot; 2:00&ndash;4:00 PM</span></span>
+          <span class="row-text"><span class="row-main">126 Sidney <span class="row-tail">Street<span class="row-new">New</span></span></span><span class="row-sub">Greater East End &middot; 3 bd &middot; 3.5 ba &middot; 2,248 sqft</span><span class="oh-when">Open Sunday, December 6 &middot; 2:00&ndash;4:00 PM</span></span>
           <span class="row-price">$499,000</span>
         </a>
         <a class="row" data-home="4215-Sherman-St-Houston-TX-77003" href="/homes/4215-sherman-street/">
-          <span class="row-text"><span class="row-main">4215 Sherman Street</span><span class="row-new">New</span><span class="row-sub">Brady Place &middot; 3 bd &middot; 3.5 ba &middot; 2,000 sqft</span><span class="oh-when">Open Sunday, December 6 &middot; 2:00&ndash;4:00 PM</span></span>
+          <span class="row-text"><span class="row-main">4215 Sherman <span class="row-tail">Street<span class="row-new">New</span></span></span><span class="row-sub">Brady Place &middot; 3 bd &middot; 3.5 ba &middot; 2,000 sqft</span><span class="oh-when">Open Sunday, December 6 &middot; 2:00&ndash;4:00 PM</span></span>
           <span class="row-price">$469,000</span>
         </a>
         <a class="row" data-home="4040-San-Felipe-St-Unit-119-Houston-TX-77027" href="/homes/4040-san-felipe-street-unit-119/">
@@ -1981,7 +1986,7 @@
           <span class="row-price">$219,000</span>
         </a>
         <a class="row" data-home="4040-San-Felipe-St-Unit-119-Houston-TX-77027" href="/homes/4040-san-felipe-street-unit-119-lease/">
-          <span class="row-text"><span class="row-main">4040 San Felipe Street, Unit 119</span><span class="row-new">New</span><span class="row-sub">River Oaks &middot; 2 bd &middot; 2.5 ba &middot; 1,380 sqft</span></span>
+          <span class="row-text"><span class="row-main">4040 San Felipe Street, <span class="row-tail">Unit 119<span class="row-new">New</span></span></span><span class="row-sub">River Oaks &middot; 2 bd &middot; 2.5 ba &middot; 1,380 sqft</span></span>
           <span class="row-price">$2,100<span class="per">/mo</span></span>
         </a>
         <a class="row" data-home="1901-Richmond-Ave-Unit-44-Houston-TX-77098" href="/homes/1901-richmond-avenue-unit-44/">

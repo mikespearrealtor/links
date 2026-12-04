@@ -414,11 +414,19 @@ def row_link(listing: dict) -> str:
 
 
 def render_row(listing: dict, number: int, off_map: set = frozenset()) -> list[str]:
-    address = f'<span class="row-main">{esc(listing["address"])}</span>'
     # The flag rides beside the address, not down in the spec line, so it is
-    # the first thing the eye lands on rather than the last.
+    # the first thing the eye lands on rather than the last. It sits inside
+    # the address and is glued to its last word (or "Unit 119"), so a long
+    # address wraps that tail along with it instead of leaving "New" alone
+    # on a line of its own.
     if is_new(listing):
-        address += '<span class="row-new">New</span>'
+        words = listing["address"].split(" ")
+        keep = 2 if len(words) > 2 and words[-2].lower() in ("unit", "apt", "#", "suite", "ste") else 1
+        head, tail = " ".join(words[:-keep]), " ".join(words[-keep:])
+        address = (f'<span class="row-main">{esc(head)} <span class="row-tail">{esc(tail)}'
+                   f'<span class="row-new">New</span></span></span>')
+    else:
+        address = f'<span class="row-main">{esc(listing["address"])}</span>'
     text = [address,
             f'<span class="row-sub">{meta_line(listing)}</span>']
     showing = open_house_line(listing.get("openHouse", ""))
