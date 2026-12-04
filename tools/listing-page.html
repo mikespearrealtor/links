@@ -50,7 +50,7 @@
       --muted: #999999;
       --body: #cfcfcf;
       --rule: #2b2b2b;
-      --hint: #bd9a6b;
+      --hint: #ffffff;
       --faint: #555555;
       --tile-bg: #141414;
       --tile-hover-bg: #141414;
@@ -69,10 +69,10 @@
       --muted: #666666;
       --body: #333333;
       --rule: #dddddd;
-      --hint: #9c5f10;
+      --hint: #0a0a0a;
       --faint: #bbbbbb;
       --tile-bg: transparent;
-      --tile-hover-bg: #faf5ed;
+      --tile-hover-bg: #f5f5f5;
       --tile-border: #dddddd;
       --tile-sub: #767676;
       --ph-bg: #f2f2f2;
@@ -125,7 +125,7 @@
     .specs b { font-weight: 600; }
     .specs .dot { color: var(--faint); margin: 0 9px; }
     .oh { display: block; width: fit-content; margin-top: 10px; padding: 3px 9px 2px; font-size: 15px; color: var(--bg); background: var(--text); border-radius: 4px; font-weight: 600; }
-    .dom { display: block; margin-top: 8px; font-size: 15px; color: var(--hint); }
+    .dom { display: block; margin-top: 8px; font-size: 15px; color: var(--muted); }
     .oh:not([hidden]) + .dom { margin-top: 6px; }
     .fl { list-style: none; margin: 22px 0 0; font-size: 15px; line-height: 1.9; color: var(--body); }
     .fl b { color: var(--text); font-weight: 600; }
@@ -186,10 +186,10 @@
       transition: border-color .35s cubic-bezier(.22,1,.36,1), transform .35s cubic-bezier(.22,1,.36,1); }
     .pv-card a svg { width: 15px; height: 15px; stroke: #fff; fill: none; stroke-width: 1.7; transition: transform .35s cubic-bezier(.22,1,.36,1), stroke .35s ease; }
     @media (hover: hover) {
-      .pv-card a:hover { border-color: #bd9a6b; transform: translateY(-2px); }
-      .pv-card a:hover svg { transform: translate(2px,-2px); stroke: #bd9a6b; }
+      .pv-card a:hover { border-color: var(--text); transform: translateY(-2px); }
+      .pv-card a:hover svg { transform: translate(2px,-2px); stroke: var(--text); }
     }
-    .pv-card a:active { border-color: #bd9a6b; }
+    .pv-card a:active { border-color: var(--text); }
     .pv .pv-again { display: block; margin: 18px auto 0; font-size: 13.5px; color: #a8a8a8; text-decoration: underline; text-underline-offset: 3px; }
     @media (max-width: 760px), (hover: none) {
       .pv-slide { padding: 0 0 20px; }
@@ -209,7 +209,7 @@
     .qr-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 22px; }
     .qr-tile { background: #ffffff; padding: 16px; display: inline-block; line-height: 0; }
     .qr-tile svg { width: 176px; height: 176px; }
-    .qr-fallback { display: block; margin: 18px auto 0; font: inherit; font-size: 12px; letter-spacing: 0.02em; color: var(--hint); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+    .qr-fallback { display: block; margin: 18px auto 0; font: inherit; font-size: 12px; letter-spacing: 0.02em; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
     .qr-fallback:hover { color: var(--text); }
     @media (prefers-reduced-motion: no-preference) {
       .qr-overlay.open .qr-card { animation: qr-pop .18s ease; }
@@ -319,8 +319,6 @@
     [data-theme="light"] .sig .compass { filter: grayscale(1); opacity: .85; }
     .sig + .content { padding-top: 6px; }
     .mls-note { font-size: 9.5px; line-height: 1.55; letter-spacing: .04em; color: var(--faint); margin-top: 34px; }
-    footer { font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--faint); text-align: center; margin-top: 30px; }
-    footer a { color: inherit; text-decoration: none; }
 
     /* ── Phones: price first, then the photos as a sideways swipe, then the
        facts, then the buttons full width ── */
@@ -479,7 +477,6 @@
 
   <main class="content">
     <p class="mls-note">Listing information from Compass, updated daily. All information should be independently verified. Map data © OpenStreetMap contributors. Mike Spear, Compass RE Texas, LLC.</p>
-    <footer><a href="/">mikespear.com</a></footer>
   </main>
 
   <div class="qr-overlay" id="qrOverlay" role="dialog" aria-modal="true" aria-labelledby="qrTitle">

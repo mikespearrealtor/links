@@ -136,7 +136,7 @@
       --rule: #2b2b2b;
       --accent: #ffffff;
       --accent-text: #ffffff;
-      --hint: #bd9a6b;
+      --hint: #ffffff;
       --faint: #555555;
       --over-photo: #ffffff;
       --overlay: rgba(0, 0, 0, 0.65);
@@ -166,13 +166,13 @@
       --rule: #dddddd;
       --accent: #0a0a0a;
       --accent-text: #0a0a0a;
-      --hint: #9c5f10;
+      --hint: #0a0a0a;
       --faint: #bbbbbb;
       --over-photo: #ffffff;
       --overlay: rgba(0, 0, 0, 0.55);
       --card: #ffffff;
       --tile-bg: transparent;
-      --tile-hover-bg: #faf5ed;
+      --tile-hover-bg: #f5f5f5;
       --tile-border: #dddddd;
       --tile-sub: #767676;
       --tile-num: #0a0a0a;
@@ -957,15 +957,6 @@
       outline-offset: 4px;
     }
 
-    footer {
-      font-size: 10px;
-      letter-spacing: 0.3em;
-      text-transform: uppercase;
-      color: var(--faint);
-      text-align: center;
-      margin-top: 44px;
-    }
-
     /* ── Theme toggle ── */
     .theme-toggle {
       position: absolute;
@@ -1090,7 +1081,7 @@
       margin-top: 18px;
       font-size: 12px;
       letter-spacing: 0.02em;
-      color: var(--hint);
+      color: var(--sub);
       text-decoration: underline;
       text-underline-offset: 3px;
     }
@@ -1144,7 +1135,7 @@
     .mail-web {
       margin-top: 18px;
       font-size: 12px;
-      color: var(--hint);
+      color: var(--sub);
     }
 
     .mail-web a {
@@ -1261,7 +1252,7 @@
       }
       [data-anim] .name .l1 { animation-delay: 0.18s; }
       [data-anim] .name .l2 { animation-delay: 0.26s; }
-      [data-anim] .eyebrow, [data-anim] .tagline, [data-anim] .group, [data-anim] footer {
+      [data-anim] .eyebrow, [data-anim] .tagline, [data-anim] .group {
         animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
       }
       [data-anim] .eyebrow { animation-delay: 0.38s; }
@@ -1269,7 +1260,6 @@
       [data-anim] .group:nth-of-type(1) { animation-delay: 0.52s; }
       [data-anim] .group:nth-of-type(2) { animation-delay: 0.60s; }
       [data-anim] .group:nth-of-type(3) { animation-delay: 0.68s; }
-      [data-anim] footer { animation-delay: 0.76s; }
 
       @keyframes hero-in {
         from { opacity: 0; }
@@ -2090,8 +2080,6 @@
           </a>
         </div>
       </section>
-
-      <footer>mikespear.com</footer>
 
     </main>
 
