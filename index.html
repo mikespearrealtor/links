@@ -586,6 +586,13 @@
 
     a.tile:active .arr { stroke: var(--hint); }
 
+    /* Save contact downloads a file, so its icon is a download and it nudges
+       down rather than out. */
+    @media (hover: hover) {
+      a.tile:hover .arr.arr-dl { transform: translateY(2px); }
+    }
+    a.tile:focus-visible .arr.arr-dl { transform: translateY(2px); }
+
     @media (max-width: 355px) {
       .tiles { grid-template-columns: 1fr; }
       .tagline { font-size: 14px; }
@@ -1877,7 +1884,7 @@
           <a class="tile ctile" href="/contact.vcf" id="saveContact">
             <span class="tile-main"><svg class="tile-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Save contact</span>
             <span class="tile-sub">Add to phone</span>
-            <svg class="arr" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            <svg class="arr arr-dl" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
           </a>
         </div>
       </section>
