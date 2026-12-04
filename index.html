@@ -137,8 +137,6 @@
       --accent: #ffffff;
       --accent-text: #ffffff;
       --hint: #bd9a6b;
-      /* A listing that is no longer simply for sale (Pending, etc.). */
-      --pending: #8fa9c4;
       --faint: #555555;
       --over-photo: #ffffff;
       --overlay: rgba(0, 0, 0, 0.65);
@@ -169,7 +167,6 @@
       --accent: #0a0a0a;
       --accent-text: #0a0a0a;
       --hint: #9c5f10;
-      --pending: #3d6488;
       --faint: #bbbbbb;
       --over-photo: #ffffff;
       --overlay: rgba(0, 0, 0, 0.55);
@@ -894,25 +891,13 @@
       stroke: var(--hint);
     }
 
+    /* A listing that is not simply active (Pending, Option Pending...) keeps
+       an ordinary row; only its status, at the end of the spec line, is set
+       in bold ink. Its map dot is a hollow ring (see .map-live.is-pending). */
     .row-status {
-      color: var(--hint);
+      color: var(--text);
       font-weight: 600;
     }
-
-    /* A listing that is not simply active (Pending, Option Pending...) takes
-       one color across the whole row - number, address, specs, price - and
-       its map dot and pulse match (see .map-live.is-pending). */
-    a.row.is-pending,
-    a.row.is-pending .num,
-    a.row.is-pending .row-sub,
-    a.row.is-pending .row-status,
-    a.row.is-pending .row-price,
-    a.row.is-pending .row-price .per,
-    a.row.is-pending .oh-when {
-      color: var(--pending);
-    }
-    a.row.is-pending .row-sub { opacity: 0.8; }
-    a.row.is-pending .row-main::after { background: var(--pending); }
 
     /* "New" beside a freshly listed home: plain bold text, smaller than the
        address so it reads as a note on it. Stamped by
@@ -1326,10 +1311,6 @@
       border-radius: 3px;
       margin-top: 6px;
     }
-    a.row.is-pending .oh-when {
-      color: var(--bg);
-      background: var(--pending);
-    }
 
     /* ── Map ───────────────────────────────────────────────────
        Drawn as inline SVG by tools/render-listings.py rather than
@@ -1641,14 +1622,19 @@
       fill-opacity: 0.62;
       stroke: none;
     }
-    /* Built like the sold dots: a near-black ring around the colour, so the
-       two maps read as one family and the amber still carries the meaning. */
+    /* In the page's own ink, no hue: a solid dot for sale, a hollow ring
+       once it's pending. The thin background-coloured edge keeps a dot
+       readable where it lands on a road. */
     .map-live {
-      fill: var(--hint);
-      stroke: #0a0a0a;
-      stroke-width: 0.9;
+      fill: var(--text);
+      stroke: var(--bg);
+      stroke-width: 1.2;
     }
-    .map-live.is-pending { fill: var(--pending); }
+    .map-live.is-pending {
+      fill: var(--bg);
+      stroke: var(--text);
+      stroke-width: 1.6;
+    }
     /* A ring easing outward from each live listing and fading as it goes.
        Slow and low-contrast on purpose: it should register as "these are
        live" on second glance, not compete with the dots for attention.
@@ -1664,7 +1650,7 @@
        rather than swelling into a wide beige band. */
     .map-pulse {
       fill: none;
-      stroke: var(--hint);
+      stroke: var(--text);
       stroke-width: 1px;
       vector-effect: non-scaling-stroke;
       transform-box: fill-box;
@@ -1674,7 +1660,6 @@
     .map-pulse.is-on {
       animation: mapPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-    .map-pulse.is-pending { stroke: var(--pending); }
     /* Motion is decoration here - the dot underneath already carries the
        meaning - so it goes away entirely rather than degrading. */
     @media (prefers-reduced-motion: reduce) {
@@ -1701,8 +1686,8 @@
       border-radius: 50%;
       flex: none;
     }
-    .map-dot.is-live { background: var(--hint); border: 1.5px solid #0a0a0a; box-sizing: border-box; }
-    .map-dot.is-pending { background: var(--pending); }
+    .map-dot.is-live { background: var(--text); }
+    .map-dot.is-pending { border: 1.5px solid var(--text); box-sizing: border-box; }
     .map-dot.is-sold {
       background: var(--muted);
       opacity: 0.42;

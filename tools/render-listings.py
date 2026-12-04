@@ -362,15 +362,15 @@ def is_new(listing: dict, today: datetime.date | None = None) -> bool:
 
 def is_active(listing: dict) -> bool:
     """Active is the default state; anything else (Pending, Option Pending,
-    Coming Soon...) is called out, and colors its whole row and dot."""
+    Coming Soon...) is called out in bold and gets a hollow map dot."""
     return (listing.get("status") or "active").strip().lower() == "active"
 
 
 def meta_line(listing: dict) -> str:
-    """"Montrose - 3 bd - 2 ba - 2,105 sqft - Pending", status colored."""
+    """"Montrose - 3 bd - 2 ba - 2,105 sqft - Pending", status in bold."""
     parts = spec_parts(listing)
     # Active is the default state and adds nothing; call out anything else,
-    # flagged with its own color so it doesn't read as just another spec.
+    # set in bold ink so it doesn't read as just another spec.
     if not is_active(listing):
         parts.append(f'<span class="row-status">{esc(listing["status"])}</span>')
     return " &middot; ".join(parts)
