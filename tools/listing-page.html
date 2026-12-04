@@ -211,6 +211,18 @@
     .qr-tile svg { width: 176px; height: 176px; }
     .qr-fallback { display: block; margin: 18px auto 0; font: inherit; font-size: 12px; letter-spacing: 0.02em; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
     .qr-fallback:hover { color: var(--text); }
+    /* Email card, as on the home page: shown while mailto: hands off, in case no app answers. */
+    .mail-addr { display: flex; align-items: stretch; border: 1px solid var(--rule); margin-top: 4px; }
+    .mail-addr-text { flex: 1; min-width: 0; padding: 12px 14px; font-size: 14px; text-align: left; user-select: all; overflow-wrap: anywhere; }
+    .mail-copy { flex: none; padding: 0 16px; background: none; border: none; border-left: 1px solid var(--rule); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 7px; }
+    .mail-copy:hover { background: var(--rule); }
+    .mail-copy svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .mail-copy .ico-check { display: none; }
+    .mail-copy.copied .ico-copy { display: none; }
+    .mail-copy.copied .ico-check { display: block; stroke-width: 1.9; }
+    .mail-web { margin-top: 18px; font-size: 12px; color: var(--muted); }
+    .mail-web a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+    .mail-web a:hover { color: var(--text); }
     @media (prefers-reduced-motion: no-preference) {
       .qr-overlay.open .qr-card { animation: qr-pop .18s ease; }
       @keyframes qr-pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
@@ -469,7 +481,7 @@
       <div class="id">
         <div class="who">Mike Spear</div>
         <div class="role">REALTOR®</div>
-        <div class="reach"><a href="tel:+17132047653">713.204.7653</a><span class="bar" aria-hidden="true"></span><a href="mailto:mike@mikespear.com">mike@mikespear.com</a></div>
+        <div class="reach"><a class="call-link" href="tel:+17132047653">713.204.7653</a><span class="bar" aria-hidden="true"></span><a class="mail-link" href="mailto:mike@mikespear.com">mike@mikespear.com</a></div>
       </div>
       <img class="compass" src="/compass-logo-sm.png" alt="Compass" width="475" height="64">
     </div>
@@ -484,8 +496,21 @@
       <button class="qr-close" id="qrClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <p class="qr-title" id="qrTitle">Text 713-204-7653</p>
       <p class="qr-sub">Point your phone's camera at the code</p>
-      <span class="qr-tile">{{text_qr}}</span>
+      <span class="qr-tile">{{text_qr}}{{call_qr}}</span>
       <button class="qr-fallback" id="qrCopy" type="button">or copy the number</button>
+    </div>
+  </div>
+
+  <div class="qr-overlay" id="mailOverlay" role="dialog" aria-modal="true" aria-labelledby="mailTitle">
+    <div class="qr-card">
+      <button class="qr-close" id="mailClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <p class="qr-title" id="mailTitle">Opening email…</p>
+      <p class="qr-sub">If nothing opens, copy my address instead</p>
+      <div class="mail-addr">
+        <span class="mail-addr-text">mike@mikespear.com</span>
+        <button class="mail-copy" id="mailCopy" type="button"><svg class="ico-copy" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><svg class="ico-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span id="mailCopyLabel">Copy</span></button>
+      </div>
+      <p class="mail-web">or write in <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=mike@mikespear.com" target="_blank" rel="noopener">Gmail</a></p>
     </div>
   </div>
 
@@ -511,23 +536,31 @@
       for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', next === 'light' ? '#ffffff' : '#0a0a0a');
     });
 
-    // Text Mike on a computer: show the QR to scan with a phone (as on the
-    // home page). Phones and tablets follow the sms: link as normal.
+    // Text Mike and the phone number on a computer: show the QR to scan with
+    // a phone (as on the home page). Phones and tablets follow the sms: and
+    // tel: links as normal.
     (function () {
       var btn = null;
       var overlay = document.getElementById('qrOverlay');
       var copy = document.getElementById('qrCopy');
+      var title = document.getElementById('qrTitle');
       var desktop = matchMedia('(hover: hover) and (pointer: fine)');
       var timer;
       function close() { overlay.classList.remove('open'); if (btn) btn.focus({ preventScroll: true }); }
-      document.querySelectorAll('.text-tile').forEach(function (b) { b.addEventListener('click', function (e) {
-        if (!desktop.matches) return;
-        btn = b;
-        e.preventDefault();
-        copy.textContent = 'or copy the number';
-        overlay.classList.add('open');
-        document.getElementById('qrClose').focus();
-      }); });
+      function bind(selector, mode, heading) {
+        document.querySelectorAll(selector).forEach(function (b) { b.addEventListener('click', function (e) {
+          if (!desktop.matches) return;
+          btn = b;
+          e.preventDefault();
+          title.textContent = heading;
+          overlay.querySelectorAll('[data-qr]').forEach(function (q) { q.style.display = q.dataset.qr === mode ? '' : 'none'; });
+          copy.textContent = 'or copy the number';
+          overlay.classList.add('open');
+          document.getElementById('qrClose').focus();
+        }); });
+      }
+      bind('.text-tile', 'text', 'Text 713-204-7653');
+      bind('.call-link', 'call', 'Call 713-204-7653');
       document.getElementById('qrClose').addEventListener('click', close);
       overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
       document.addEventListener('keydown', function (e) {
@@ -539,6 +572,40 @@
           copy.textContent = 'Copied';
           clearTimeout(timer);
           timer = setTimeout(function () { copy.textContent = 'or copy the number'; }, 1600);
+        }).catch(function () {});
+      });
+    })();
+
+    // Email on a computer: the mailto: link still fires as normal, and this
+    // card opens behind it so anyone without a mail app can copy the address
+    // or write from Gmail instead (as on the home page).
+    (function () {
+      var overlay = document.getElementById('mailOverlay');
+      var copyBtn = document.getElementById('mailCopy');
+      var label = document.getElementById('mailCopyLabel');
+      var desktop = matchMedia('(hover: hover) and (pointer: fine)');
+      var trigger = null, timer;
+      function reset() { clearTimeout(timer); copyBtn.classList.remove('copied'); label.textContent = 'Copy'; }
+      function close() { overlay.classList.remove('open'); if (trigger) trigger.focus({ preventScroll: true }); }
+      document.querySelectorAll('.mail-link').forEach(function (a) { a.addEventListener('click', function () {
+        if (!desktop.matches) return;
+        trigger = a;
+        reset();
+        overlay.classList.add('open');
+        copyBtn.focus();
+      }); });
+      document.getElementById('mailClose').addEventListener('click', close);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && overlay.classList.contains('open')) close();
+      });
+      copyBtn.addEventListener('click', function () {
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText('mike@mikespear.com').then(function () {
+          copyBtn.classList.add('copied');
+          label.textContent = 'Copied';
+          clearTimeout(timer);
+          timer = setTimeout(reset, 2000);
         }).catch(function () {});
       });
     })();

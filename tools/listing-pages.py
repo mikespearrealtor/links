@@ -35,17 +35,19 @@ MAPS = ROOT / "listing-maps"
 TEMPLATE = (ROOT / "tools" / "listing-page.html").read_text(encoding="utf-8")
 
 
-def text_qr() -> str:
-    """The home page's "Text Mike" QR code, so both pages always share one."""
+def home_qr(mode: str, label: str) -> str:
+    """One of the home page's QR codes ("text", "call"), so both pages always
+    share the same ones."""
     home = (ROOT / "index.html").read_text(encoding="utf-8")
-    m = re.search(r"text: \{.*?viewBox: '([^']+)',\s*path: '([^']+)'", home, re.S)
+    m = re.search(mode + r": \{.*?viewBox: '([^']+)',\s*path: '([^']+)'", home, re.S)
     if not m:
-        raise SystemExit("could not find the text QR code in index.html")
-    return (f'<svg viewBox="{m.group(1)}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" '
-            f'role="img" aria-label="QR code to send a text"><path d="{m.group(2)}" fill="#111"/></svg>')
+        raise SystemExit(f"could not find the {mode} QR code in index.html")
+    return (f'<svg data-qr="{mode}" viewBox="{m.group(1)}" xmlns="http://www.w3.org/2000/svg" '
+            f'shape-rendering="crispEdges" role="img" aria-label="{label}"><path d="{m.group(2)}" fill="#111"/></svg>')
 
 
-TEXT_QR = text_qr()
+TEXT_QR = home_qr("text", "QR code to send a text")
+CALL_QR = home_qr("call", "QR code to call 713-204-7653")
 
 TWO_WORD_CITIES = {"League City", "Sugar Land", "Missouri City", "Jersey Village", "Bunker Hill", "Hedwig Village",
                    "Hunters Creek", "Piney Point", "Spring Valley", "Bellaire West", "Pearland West", "Webster City",
@@ -381,6 +383,7 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
         "facts": facts_html,
         "features": features_line(feats),
         "text_qr": TEXT_QR,
+        "call_qr": CALL_QR,
         "compass": esc(url),
         "grid": grid,
         "strip": strip,
