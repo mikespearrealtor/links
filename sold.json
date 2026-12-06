@@ -1,5 +1,14 @@
 [
   {
+    "address": "1601 South Shepherd Drive, Unit 123",
+    "area": "River Oaks Gardens Condominiums",
+    "beds": 2,
+    "baths": 2.5,
+    "listPrice": 289000,
+    "updated": "2026-12-04",
+    "url": "https://www.compass.com/homedetails/1601-S-Shepherd-Dr-Unit-123-Houston-TX-77019/2JX4HU_pid/"
+  },
+  {
     "address": "1515 Hyde Park Boulevard, Unit 5",
     "area": "Montrose",
     "beds": 3,
@@ -63,15 +72,6 @@
     "url": "https://www.compass.com/homedetails/7522-Deep-Forest-Dr-Houston-TX-77088/A49WM_pid/"
   },
   {
-    "address": "2826 Acacia Grv Drive",
-    "area": "Fort Bend County",
-    "beds": 4,
-    "baths": 3,
-    "listPrice": 489900,
-    "updated": "2026-09-29",
-    "url": "https://www.compass.com/homedetails/2826-Acacia-Grv-Dr-Katy-TX-77494/BS4VB_pid/"
-  },
-  {
     "address": "10 South Briar Hollow Lane, Unit 55",
     "area": "Briar Hollow Area",
     "beds": 3,
@@ -79,6 +79,15 @@
     "listPrice": 749900,
     "updated": "2026-09-29",
     "url": "https://www.compass.com/homedetails/10-S-Briar-Hollow-Ln-Unit-55-Houston-TX-77027/AYATK_pid/"
+  },
+  {
+    "address": "2826 Acacia Grv Drive",
+    "area": "Fort Bend County",
+    "beds": 4,
+    "baths": 3,
+    "listPrice": 489900,
+    "updated": "2026-09-29",
+    "url": "https://www.compass.com/homedetails/2826-Acacia-Grv-Dr-Katy-TX-77494/BS4VB_pid/"
   },
   {
     "address": "5016 Blooming Hibiscus Lane",
@@ -151,14 +160,5 @@
     "listPrice": 1587000,
     "updated": "2026-04-06",
     "url": "https://www.compass.com/homedetails/2217-W-Main-St-Houston-TX-77098/AFF25_pid/"
-  },
-  {
-    "address": "1210 West Drew Street",
-    "area": "Montrose",
-    "beds": 4,
-    "baths": 5,
-    "listPrice": 2095000,
-    "updated": "2026-03-16",
-    "url": "https://www.compass.com/homedetails/1210-W-Drew-St-Houston-TX-77006/9YX3Y_pid/"
   }
 ]
