@@ -483,7 +483,7 @@ def render_more_row(hidden: int) -> list[str]:
 def render_sold(sales: list[dict], chart: str = "",
                 off_map: set = frozenset(), hidden: int = 0) -> str:
     lines = [f'{INDENT}<section class="group">',
-             f'{INDENT}  <h2 class="label">Recently sold in Houston, by Mike Spear</h2>']
+             f'{INDENT}  <h2 class="label">Recently sold in Houston</h2>']
     if chart:
         lines.append(chart)
     for number, sale in enumerate(sales, start=1):
@@ -498,7 +498,7 @@ def render_sold(sales: list[dict], chart: str = "",
 def render(listings: list[dict], chart: str = "",
            off_map: set = frozenset()) -> str:
     lines = [f'{INDENT}<section class="group">',
-             f'{INDENT}  <h2 class="label">Current listings in Houston, by Mike Spear</h2>']
+             f'{INDENT}  <h2 class="label">Current listings in Houston</h2>']
     if chart:
         lines.append(chart)
 
