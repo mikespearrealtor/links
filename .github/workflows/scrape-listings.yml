@@ -1,4 +1,4 @@
-name: Scrape Compass listings
+﻿name: Scrape Compass listings
 
 # Refreshes listings.json from the Compass agent profile once per day.
 # Committing to main republishes the Pages site automatically.
@@ -133,7 +133,7 @@ jobs:
       # lands in it, and the cache is only re-saved when that happened.
       - name: Restore building footprints
         id: fp
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/footprints
           key: footprints-v1-${{ github.run_id }}
@@ -153,7 +153,7 @@ jobs:
       - name: Cache new building footprints
         if: env.save == 'yes'
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/footprints
           key: footprints-v1-${{ github.run_id }}
