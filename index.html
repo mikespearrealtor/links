@@ -586,12 +586,9 @@
 
     a.tile:active .arr { stroke: var(--hint); }
 
-    /* Save contact downloads a file, so its icon is a download and it nudges
-       down rather than out. */
-    @media (hover: hover) {
-      a.tile:hover .arr.arr-dl { transform: translateY(2px); }
-    }
-    a.tile:focus-visible .arr.arr-dl { transform: translateY(2px); }
+    /* Save contact's download icon is an action, not a "go to" arrow, so like
+       Email's copy icon it stays put while the tile lifts. */
+    a.tile#saveContact .arr-dl { transform: none; }
 
     @media (max-width: 355px) {
       .tiles { grid-template-columns: 1fr; }
