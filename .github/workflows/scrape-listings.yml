@@ -14,11 +14,18 @@ on:
     # The odd minute is deliberate. Everybody's crons pile up on the hour,
     # which is exactly when GitHub is most likely to drop one.
     #
-    # 11:17 UTC = ~6:17am Houston (CDT) / 5:17am (CST). GitHub runs cron in
-    # UTC and does not adjust for daylight saving.
-    - cron: "17 11 * * *"
-    - cron: "17 15 * * *"
-    - cron: "17 19 * * *"
+    # The windows sit overnight on purpose. Through Nov-Dec 2026, slots at
+    # 11:17/15:17/19:17 UTC routinely started 6-8 hours late, all landing in
+    # the US afternoon/evening, so the site didn't update until ~1-3pm.
+    # Overnight is GitHub's quiet time. Even an 8-hour delay on the last slot
+    # still lands well inside the same Houston day.
+    #
+    # 06:17 / 09:17 / 12:17 UTC = 12:17am / 3:17am / 6:17am Houston (CST),
+    # an hour later in CDT. GitHub runs cron in UTC and does not adjust for
+    # daylight saving.
+    - cron: "17 6 * * *"
+    - cron: "17 9 * * *"
+    - cron: "17 12 * * *"
   workflow_dispatch:
 
 permissions:
@@ -43,6 +50,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Record how late GitHub started this run, so the schedule can be
+          # judged on real numbers. Only scheduled runs have a planned time.
+          # event.schedule is the cron line ("17 6 * * *"); its time today in
+          # UTC is the planned start, or yesterday's if that is still ahead.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            cron="${{ github.event.schedule }}"
+            min=$(echo "$cron" | awk '{print $1}')
+            hour=$(echo "$cron" | awk '{print $2}')
+            now=$(date -u +%s)
+            planned=$(date -u -d "$(date -u +%F) $hour:$min" +%s)
+            [ "$planned" -gt "$now" ] && planned=$((planned - 86400))
+            late=$(( (now - planned) / 60 ))
+            line="Scheduled $(printf '%02d:%02d' "$hour" "$min") UTC, started $(date -u +%H:%M) UTC - $((late / 60))h $((late % 60))m late."
+            echo "$line"
+            echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
           # A manual run is deliberate - never second-guess it.
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "Manual run; proceeding."
