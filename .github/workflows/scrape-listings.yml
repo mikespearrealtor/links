@@ -1,4 +1,4 @@
-﻿name: Scrape Compass listings
+name: Scrape Compass listings
 
 # Refreshes listings.json from the Compass agent profile once per day.
 # Committing to main republishes the Pages site automatically.
