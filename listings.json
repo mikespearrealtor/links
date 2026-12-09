@@ -465,6 +465,78 @@
     }
   },
   {
+    "address": "1901 Richmond Avenue, Unit 38",
+    "area": "Richmond Place",
+    "baths": 1,
+    "sqft": 400,
+    "price": 2000,
+    "status": "Active",
+    "listedDate": "2026-12-08",
+    "url": "https://www.compass.com/homedetails/1901-Richmond-Ave-Unit-38-Houston-TX-77098/2LF5LD_pid/",
+    "rental": true,
+    "photo": "https://www.compass.com/m/b05b04b91f5814eed5c873fa4733f66c1cf3093f294a9c2ca0466f7fc21a0b88/1024x768.jpg",
+    "photos": [
+      {
+        "src": "listing-photos/b05b04b91f5814ee-2048x1536.jpg",
+        "alt": "",
+        "thumb": "listing-photos/b05b04b91f5814ee-640x480.jpg",
+        "mid": "listing-photos/b05b04b91f5814ee-1280x960.jpg"
+      },
+      {
+        "src": "listing-photos/2562bcef0679615e-2048x1536.jpg",
+        "alt": "Virtually staged. Actual furnished photos will be uploaded when available.",
+        "thumb": "listing-photos/2562bcef0679615e-640x480.jpg"
+      },
+      {
+        "src": "listing-photos/43a8ddd79c69e4b0-2048x1536.jpg",
+        "alt": "",
+        "thumb": "listing-photos/43a8ddd79c69e4b0-640x480.jpg"
+      },
+      {
+        "src": "listing-photos/8e606022013c4ffc-2048x1536.jpg",
+        "alt": "",
+        "thumb": "listing-photos/8e606022013c4ffc-640x480.jpg"
+      },
+      {
+        "src": "listing-photos/a0c7e0ca9595e29d-2048x1536.jpg",
+        "alt": "Virtually staged. Actual furnished photos will be uploaded when available.",
+        "thumb": "listing-photos/a0c7e0ca9595e29d-640x480.jpg"
+      },
+      {
+        "src": "listing-photos/ea35cc654017f84f-2048x1536.jpg",
+        "alt": "",
+        "thumb": "listing-photos/ea35cc654017f84f-640x480.jpg"
+      },
+      {
+        "src": "listing-photos/a7f53b1079f13585-2048x1536.jpg",
+        "alt": "Virtually staged. Actual furnished photos will be uploaded when available.",
+        "thumb": "listing-photos/a7f53b1079f13585-640x480.jpg"
+      },
+      {
+        "src": "listing-photos/dfe898a43e96d3c9-2048x1536.jpg",
+        "alt": "",
+        "thumb": "listing-photos/dfe898a43e96d3c9-640x480.jpg"
+      },
+      {
+        "src": "listing-photos/5e7cf2c2491a4901-2048x1536.jpg",
+        "alt": "",
+        "thumb": "listing-photos/5e7cf2c2491a4901-640x480.jpg"
+      }
+    ],
+    "photoCount": 21,
+    "details": {
+      "propertyType": "Multi Family",
+      "stories": 2,
+      "lotSqft": 25874,
+      "yearBuilt": 1960,
+      "garage": 0,
+      "pricePerSqft": 5,
+      "features": [
+        "Corner Lot"
+      ]
+    }
+  },
+  {
     "address": "1901 Richmond Avenue, Unit 44",
     "area": "Richmond Place",
     "baths": 1,
