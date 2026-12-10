@@ -400,8 +400,25 @@ def merge_banks(lines, gap):
 
 
 # ── Places ───────────────────────────────────────────────────────────────
+# Chains whose name says nothing to most Houston buyers: they keep their
+# hint even though OpenStreetMap tags them as a brand.
+KEEP_HINT = {"amorino"}
+
+
 def category(t: dict) -> tuple[str, str] | None:
-    """(category, hint) for a POI's tags, or None to leave it off."""
+    """(category, hint) for a POI's tags, or None to leave it off.
+
+    A chain (one OpenStreetMap tags with a brand:wikidata id, like Kroger or
+    Starbucks) needs no hint, unless it is listed in KEEP_HINT."""
+    c = _category(t)
+    if c and c[1] and t.get("brand:wikidata"):
+        brand = (t.get("brand") or t.get("name", "")).lower()
+        if brand not in KEEP_HINT:
+            return c[0], ""
+    return c
+
+
+def _category(t: dict) -> tuple[str, str] | None:
     a, s, n = t.get("amenity"), t.get("shop"), t.get("name", "").lower()
     has = lambda *words: any(w in n for w in words)
     if a == "restaurant":

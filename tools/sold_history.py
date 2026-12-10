@@ -25,6 +25,9 @@ import re
 
 Z0, C0 = 3.2, (156.0, 128.0)   # the opening frame; index.html uses the same
 N_TAGS = 15
+# The legend's second key: click it and the map shows only sales from this
+# year on (older dots carry class "old"; index.html does the hiding).
+RECENT_FROM = 2020
 # The tag drawing, in map units before the opening's 1/sqrt(Z0) scale.
 W, H, R, P, PW = 27, 10.5, 1.4, 2.8, 2.0
 
@@ -90,11 +93,13 @@ def decorate(sec: str, history: list, frame) -> str:
            if all(math.hypot(p[0] - rx, p[1] - ry) > 0.4 for _, rx, ry, _ in recent)]
     # The recent sales get a dot too (off-map ones included, so a row's reveal
     # still finds one).
-    allpts = [(x, y, ("hist", x, y)) for x, y, _ in pts] + [(rx, ry, h) for h, rx, ry, _ in recent]
+    allpts = [(x, y, ("hist", x, y), yr) for x, y, yr in pts] + [(rx, ry, h, 9999) for h, rx, ry, _ in recent]
     # Homes, not dots: condo units in one building share a dot but each count.
     total = len(hist) + sum(1 for _, rx, ry, off in recent if not off and
                             all(math.hypot(x - rx, y - ry) > 0.4 for x, y, _ in hist))
     since = min(yr for *_, yr in history)
+    # The same count, for sales from RECENT_FROM on (the recent rows all are).
+    recent_total = sum(1 for *_, yr in hist if yr >= RECENT_FROM) + total - len(hist)
 
     # The opening tags: the newest sales in view, the rows' own first, then the
     # history newest-first. They may overlap; skip only one that would bury
@@ -121,9 +126,9 @@ def decorate(sec: str, history: list, frame) -> str:
              f"Q{x1},{y1} {x1 - R},{y1} L{PW},{y1} Z")
     allpts.sort(key=lambda p: p[1])
     dots = "".join(
-        f'<g class="hd" data-x="{x:.1f}" data-y="{y:.1f}"' + (f' data-first="{fidx[h]}"' if h in fidx else "") +
+        f'<g class="hd{" old" if yr < RECENT_FROM else ""}" data-x="{x:.1f}" data-y="{y:.1f}"' + (f' data-first="{fidx[h]}"' if h in fidx else "") +
         f'><path class="o" d="M{x:.1f},{y:.1f}h0"/><path class="f" d="M{x:.1f},{y:.1f}h0"/></g>'
-        for x, y, h in allpts)
+        for x, y, h, yr in allpts)
     tags = "".join(
         f'<g class="map-tag-pos" data-i="{i}" data-x="{x:.1f}" transform="translate({x:.1f},{y:.1f}) scale({s0:.3f})"><g class="map-tag">'
         f'<path class="bx" d="{tag_d}"/><text x="0" y="{y0 + H / 2 + 0.35:.2f}">SOLD</text></g></g>'
@@ -136,7 +141,12 @@ def decorate(sec: str, history: list, frame) -> str:
 
     sec = re.sub(r'\n *<circle class="map-hit"[^>]*/>', '', sec)
     sec = re.sub(r'showing \d+ recent sales?\.', f'showing {total} sales since {since}.', sec)
-    sec = re.sub(r'(<i class="map-dot is-sold"></i>)[^<]*', rf'\g<1>{total} sales since {since}', sec)
+    # Two keys side by side, each a button that filters the dots.
+    sec = re.sub(r'<p class="map-legend"><span class="map-key"><i class="map-dot is-sold"></i>[^<]*</span>',
+                 f'<p class="map-legend is-filter">'
+                 f'<button type="button" class="map-key" data-since="{since}" aria-pressed="true"><i class="map-dot is-sold"></i>{total} sales since {since}</button>'
+                 f'<button type="button" class="map-key" data-since="{RECENT_FROM}" aria-pressed="false"><i class="map-dot is-sold"></i>{recent_total} sales since {RECENT_FROM}</button>',
+                 sec)
     sec = re.sub(r'<span class="map-off">[^<]*</span>', "", sec)
     sec = re.sub(r'<span class="row-main">and \d+ more recently sold</span>',
                  '<span class="row-main">Browse past sales</span>', sec)
