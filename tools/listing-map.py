@@ -23,6 +23,12 @@ any window so the page can crop it to the screen (preserveAspectRatio slice),
 and a tighter, taller one for phones. Text is measured from width tables of
 the site's own fonts (tools/font-widths.json), so this stays stdlib only.
 
+The computer map carries two views of its places, switched by the page: the
+highlights above, and every restaurant, cafe and bar (labelled where they
+fit, bare dots where not). Past a full-colour oval round the house it fades
+to gray, since nothing there gets places; the page lays a scale bar and the
+view switch over its bottom-left corner, which the places keep clear of.
+
 Usage:
     python tools/listing-map.py              # maps for listings that lack one
     python tools/listing-map.py --rebuild    # redraw every map (refetches)
@@ -31,6 +37,7 @@ Usage:
 
 import argparse
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -84,6 +91,21 @@ CAPS_TALL = {"landmark": 3, "eat": 2, "coffee": 2, "drink": 1, "grocery": 2, "sh
 # placed right after the landmarks (never the ones squeezed out) and drawn a
 # little heavier than the restaurants and bars.
 KEY_CATS = {"grocery", "school"}
+# The computer map's second view, picked with a switch in its corner: every
+# restaurant, cafe and bar in the core (fast food included), nothing else.
+# As many as fit get a label, nearest and independent first; the rest are
+# bare dots, so the count on the switch is what the map shows.
+FOOD_CATS = ("eat", "coffee", "drink")
+CAPS_FOOD = {"landmark": 0, "eat": 999, "coffee": 999, "drink": 999}
+# Past the core the computer map is scenery for wide windows, never given
+# places. An oval around the house (wider than the core, so every place is
+# inside it) stays in full colour; past it the colour drains out and a light
+# gray comes in, and the building outlines fill the same oval. Map units.
+EDGE_RX, EDGE_RY, EDGE_SOFT = 1000, 950, 60
+EDGE_TINT, EDGE_TINT_OP = "#9a9a9a", 0.28
+# The page lays the view switch and the scale bar over the map's bottom-left
+# corner; places keep out of this much of the core's corner (map units).
+CORNER_W, CORNER_H = 540, 190  # ~290x95 px of controls on a window 900 px wide
 # Grocery stores people know by name come ahead of a closer corner store
 # that OpenStreetMap happens to tag as a supermarket.
 GROCERY_CHAINS = re.compile(r"h-?e-?b|whole foods|kroger|aldi|trader joe|randalls|sprouts|central market|fiesta|"
@@ -96,6 +118,16 @@ GROCERY_CHAINS = re.compile(r"h-?e-?b|whole foods|kroger|aldi|trader joe|randall
 # real outline with the name set inside it; the rest get a bold label.
 _MARKS = json.loads((ROOT / "tools" / "landmarks.json").read_text(encoding="utf-8"))
 LANDMARKS = [m for m in _MARKS if m.get("kind") != "trail"]
+
+# What a map was drawn by: this script and the data files it draws from. Each
+# map carries it, and a map drawn by anything else is redrawn on the next run,
+# so a change here reaches every listing, not only new ones. Line endings are
+# evened out so a Windows checkout reads the same as the Actions runner.
+DRAWN_BY = hashlib.sha1(b"".join(
+    f.read_bytes().replace(b"\r\n", b"\n")
+    for f in (pathlib.Path(__file__), ROOT / "tools" / "landmarks.json", ROOT / "tools" / "font-widths.json")
+)).hexdigest()[:12]
+STAMP = f"<!-- listing-map {DRAWN_BY} -->"
 # Trails and greenways: being a walk from one is a big draw in Houston, but a
 # greenway is dozens of OpenStreetMap paths (often one per bank), so they are
 # found by the phrases their names contain, then joined and drawn as one line.
@@ -137,7 +169,8 @@ CSS = ".lm text{font-family:\"InterVar\",Arial,sans-serif;font-weight:300;fill:#
       ".lm .sc{font-size:11px;fill:#1d1d1d;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}" \
       ".lm a.lm-home{cursor:pointer}.lm a.lm-home rect,.lm a.lm-home circle{transition:fill .2s ease}" \
       ".lm a.lm-home:hover rect,.lm a.lm-home:focus-visible rect{fill:#444}" \
-      ".lm a.lm-home:hover circle:last-of-type{fill:#444}.lm a.lm-home:focus{outline:none}"
+      ".lm a.lm-home:hover circle:last-of-type{fill:#444}.lm a.lm-home:focus{outline:none}" \
+      ".lm:not(.food) .lm-v-food,.lm.food .lm-v-hl{display:none}"
 
 
 def log(msg: str) -> None:
@@ -219,7 +252,7 @@ def fetch(lat: float, lon: float) -> tuple[list, list, list, list, list]:
         f'way["waterway"~"^(river|stream|canal)$"]{bb};);out geom;')["elements"]
     cb = f"({lat - CORE_LAT},{lon - CORE_LON},{lat + CORE_LAT},{lon + CORE_LON})"
     pois = overpass(
-        f'[out:json][timeout:90];(nwr["amenity"~"^(restaurant|cafe|bar|pub|biergarten|ice_cream|school|library|hospital)$"]["name"]{cb};'
+        f'[out:json][timeout:90];(nwr["amenity"~"^(restaurant|fast_food|food_court|cafe|bar|pub|biergarten|ice_cream|school|library|hospital)$"]["name"]{cb};'
         f'nwr["shop"~"^(supermarket|bakery|pastry|coffee|doityourself)$"]["name"]{cb};nwr["craft"="brewery"]["name"]{cb};'
         f'nwr["leisure"="park"]["name"]{cb};node["place"~"^(neighbourhood|quarter)$"]["name"]{cb};);out center tags;')["elements"]
     return roads, land, pois, fetch_stores(lat, lon), fetch_trails(lat, lon)
@@ -283,7 +316,14 @@ def clip_runs(pts, fr, pad=30):
 
 
 def path_d(p, close=False):
-    return "M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in p) + ("Z" if close else "")
+    """Whole map units (~3 m, under half a pixel on screen): tenths made the
+    roads a fifth bigger for nothing anyone could see."""
+    pts = []
+    for x, y in p:
+        q = f"{x:.0f},{y:.0f}"
+        if not pts or q != pts[-1]:
+            pts.append(q)
+    return "M" + "L".join(pts) + ("Z" if close else "")
 
 
 def overlap(a, b, m=0):
@@ -418,6 +458,14 @@ def category(t: dict) -> tuple[str, str] | None:
     return c
 
 
+def food_category(t: dict) -> tuple[str, str] | None:
+    """category() for the food & drink view: fast food counts there."""
+    if t.get("amenity") in ("fast_food", "food_court"):
+        return "eat", ""
+    c = category(t)
+    return c if c and c[0] in FOOD_CATS else None
+
+
 def _category(t: dict) -> tuple[str, str] | None:
     a, s, n = t.get("amenity"), t.get("shop"), t.get("name", "").lower()
     has = lambda *words: any(w in n for w in words)
@@ -528,8 +576,11 @@ COMMON = {"park", "parks", "school", "elementary", "middle", "high", "academy", 
 MIN_PARK_M2 = 6000   # leaves off esplanades and street-corner triangles
 
 
-def pick_places(pois, roads, lat, lon, frame, caps, parks=None, marks=()):
-    """Nearest named places per category inside the frame, one per chain."""
+def pick_places(pois, roads, lat, lon, frame, caps, parks=None, marks=(), cat_of=None):
+    """Nearest named places per category inside the frame, one per chain.
+    Restaurants, coffee and bars put chains (a brand OpenStreetMap knows)
+    after the independents, so a Denny's only shows where nothing else is."""
+    cat_of = cat_of or category
     cand = {}
     parks = parks or {}
     words = lambda nm: {w for w in re.findall(r"[a-z']{4,}", nm.lower()) if w not in COMMON}
@@ -548,7 +599,7 @@ def pick_places(pois, roads, lat, lon, frame, caps, parks=None, marks=()):
         return False
     for e in pois:
         t = e.get("tags", {})
-        c = category(t)
+        c = cat_of(t)
         if not c:
             continue
         la, lo = (e["lat"], e["lon"]) if "lat" in e else (e["center"]["lat"], e["center"]["lon"])
@@ -578,7 +629,12 @@ def pick_places(pois, roads, lat, lon, frame, caps, parks=None, marks=()):
         if cat == "landmark":
             continue
         group = []
-        order = (lambda p: (not GROCERY_CHAINS.search(p["name"]), p["d"])) if cat == "grocery" else (lambda p: p["d"])
+        if cat == "grocery":
+            order = lambda p: (not GROCERY_CHAINS.search(p["name"]), p["d"])
+        elif cat in FOOD_CATS:
+            order = lambda p: (bool(p["tags"].get("brand:wikidata")), p["d"])
+        else:
+            order = lambda p: p["d"]
         for p in sorted((p for p in cand.values() if p["cat"] == cat), key=order):
             if any(words(p["name"]) & words(q["name"]) and math.hypot((p["lat"] - q["lat"]) * 111000, (p["lon"] - q["lon"]) * 96000) < 250
                    for q in group):
@@ -635,14 +691,16 @@ def footprint_tile(qk):
 
 
 def load_footprints(lat, lon, cache=None):
-    """Footprints across a listing's core frame (the phone map lies inside
-    it), read from its tile(s) in one pass each and cached next to the map
+    """Footprints across a listing's core frame and the oval past it (the
+    phone map lies inside), read from its tile(s) in one pass each and cached next to the map
     data. A frame on a tile edge reads both tiles."""
-    hit = cache / f"fp-{lat:.5f},{lon:.5f}.json" if cache else None
+    hit = cache / f"fp2-{lat:.5f},{lon:.5f}.json" if cache else None
     if hit and hit.exists():
         return json.loads(hit.read_text(encoding="utf-8"))
+    # as wide as the computer map's full-colour oval, which reaches past the core
+    half = CORE_LON * max(1, (EDGE_RX + 40) / (CORE_W / 2))
     s, n = lat - CORE_LAT - 0.0015, lat + CORE_LAT + 0.0015
-    w, e = lon - CORE_LON - 0.002, lon + CORE_LON + 0.002
+    w, e = lon - half - 0.002, lon + half + 0.002
     tiles = sorted({quadkey(a, b) for a in (s, n) for b in (w, e)})
     out = []
     for qk in tiles:
@@ -730,6 +788,36 @@ def box_for(x, y, w, h, side, gap):
     g = gap * (0.75 if sx else 1)
     y0 = y - h / 2 if sy == 0 else y + g if sy > 0 else y - g - h
     return (x0, y0, x0 + w, y0 + h)
+
+
+def building_order(d: str):
+    x, y = map(float, d[1:].split("L", 1)[0].split(","))
+    row = int(y // 60)
+    return row, x if row % 2 else -x
+
+
+def edge_defs(cx, cy, w, h):
+    """Gradients for the computer map's full-colour oval round the house:
+    one grays the scenery past it, one drains its colour, one is the mask
+    the building outlines fade out with."""
+    inner = max(0.0, 1 - EDGE_SOFT / EDGE_RX)
+    tf = f'gradientTransform="translate({cx:.1f} {cy:.1f}) scale(1 {EDGE_RY / EDGE_RX:.4f}) translate({-cx:.1f} {-cy:.1f})"'
+
+    def grad(id_, a, b):
+        return (f'<radialGradient id="{id_}" gradientUnits="userSpaceOnUse" cx="{cx:.1f}" cy="{cy:.1f}" r="{EDGE_RX}" {tf}>'
+                f'<stop offset="{inner:.3f}" {a}/><stop offset="1" {b}/></radialGradient>')
+    return ("<defs>"
+            + grad("lme-g", f'stop-color="{EDGE_TINT}" stop-opacity="0"', f'stop-color="{EDGE_TINT}" stop-opacity="{EDGE_TINT_OP}"')
+            + grad("lme-d", 'stop-color="#808080" stop-opacity="0"', 'stop-color="#808080" stop-opacity="1"')
+            + grad("lme-w", 'stop-color="#fff"', 'stop-color="#000"')
+            + f'<mask id="lme-m" maskUnits="userSpaceOnUse" x="0" y="0" width="{w}" height="{h}"><rect width="{w}" height="{h}" fill="url(#lme-w)"/></mask>'
+            + "</defs>")
+
+
+def edge_layers(w, h):
+    # a gray source blended by saturation takes the colour out of what is under it
+    return (f'<rect width="{w}" height="{h}" fill="url(#lme-d)" style="mix-blend-mode:saturation" pointer-events="none"/>'
+            f'<rect width="{w}" height="{h}" fill="url(#lme-g)" pointer-events="none"/>')
 
 
 def rotated_box(cx, cy, w, size, ang):
@@ -826,6 +914,8 @@ def draw(listing, data, lat, lon, kind):
     trails.sort(key=lambda t: t["d"])
 
     m = [f'<rect width="{fr.cw}" height="{fr.ch}" fill="#fff"/>']
+    if kind == "wide":
+        m.append(edge_defs(HX, HY, fr.cw, fr.ch))
     if parks:
         m.append(f'<path fill="#E7E7E7" d="{"".join(path_d(p, True) for p in parks)}"/>')
     if waters:
@@ -834,14 +924,17 @@ def draw(listing, data, lat, lon, kind):
         m.append(f'<path d="{path_d(p)}" fill="none" stroke="#CFCFCF" stroke-width="{13 if wk == "river" else 3}" stroke-linecap="round" stroke-linejoin="round"/>')
     layer = FOOTPRINT_LAYER if not (FOOTPRINT_LAYER == "wide" and kind == "tall") else "none"
     if FOOTPRINTS and layer != "none":
-        # every building, faint: on the wide map only across the core, where
-        # the page is looked at; sheds and garages left out
-        x_lo, x_hi = (cx0, cx0 + core.cw) if kind == "wide" else (0, fr.cw)
+        # every building, faint: on the wide map only across the full-colour
+        # oval round the house, fading out with it; sheds and garages left out
+        oval = kind == "wide"
         bd = {}
         r0, r1 = FOOTPRINT_NEAR_M
         for ring in FOOTPRINTS:
             pts = [fr.xy(a, b) for a, b in ring]
-            if not all(x_lo - 20 <= x <= x_hi + 20 and -20 <= y <= fr.ch + 20 for x, y in pts):
+            if oval:
+                if not any(((x - HX) / (EDGE_RX + 10)) ** 2 + ((y - HY) / (EDGE_RY + 10)) ** 2 < 1 for x, y in pts):
+                    continue
+            elif not all(-20 <= x <= fr.cw + 20 and -20 <= y <= fr.ch + 20 for x, y in pts):
                 continue
             a = abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]))) / 2 / (fr.k / 111000) ** 2
             if a < 50:
@@ -853,9 +946,13 @@ def draw(listing, data, lat, lon, kind):
                     continue
                 band = 5 if d <= r0 else int(5 * (r1 - d) / (r1 - r0))
             bd.setdefault(band, []).append("M" + "L".join(f"{x:.0f},{y:.0f}" for x, y in rdp(pts, 0.6)[:-1]) + "Z")
+        mask = ' mask="url(#lme-m)"' if oval else ""
         for band, ds in sorted(bd.items()):
+            # in rows, snaking, so each outline starts near the one before it
+            # and the page writes the step between them as a short relative move
+            ds.sort(key=building_order)
             op = "" if band == 5 else f' opacity="{(band + 0.5) / 5.5:.2f}"'
-            m.append(f'<path fill="#EEEEEE" stroke="#DADADA" stroke-width=".6"{op} d="{"".join(ds)}"/>')
+            m.append(f'<path fill="#EEEEEE" stroke="#DADADA" stroke-width=".6"{op}{mask} d="{"".join(ds)}"/>')
     # landmark outlines, over the park fill and under the roads
     lm_areas = []
     for lmk in LANDMARKS:
@@ -874,16 +971,23 @@ def draw(listing, data, lat, lon, kind):
         m.append(f'<path fill="{fill}" stroke="{edge}" stroke-width="1" d="{"".join(path_d(r, True) for r in rings)}"/>')
     if rail:
         m.append(f'<path d="{"".join(path_d(p) for p in rail)}" fill="none" stroke="#8E8E8E" stroke-width="1.3" stroke-dasharray="7 4"/>')
+    # Each road class is drawn twice (its edge, then its fill over every
+    # edge), so its line is written once and drawn by reference: copied out,
+    # the second copy sits too far from the first for gzip to fold, and roads
+    # were a third of the page.
+    rid = f"lm{kind[0]}r"
+    m.append("<defs>" + "".join(f'<path id="{rid}-{cls}" d="{"".join(path_d(p) for p in by_class[cls])}"/>' for cls in ORDER if by_class[cls])
+             + (f'<path id="{rid}-trail" d="{"".join(path_d(l) for t in trails for l in t["lines"])}"/>' if trails else "") + "</defs>")
+    use = lambda name, stroke, w: f'<use href="#{rid}-{name}" fill="none" stroke="{stroke}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
     for i in (3, 2):
         for cls in ORDER:
             if by_class[cls]:
                 st = LIGHT_ROADS[cls]
-                m.append(f'<path d="{"".join(path_d(p) for p in by_class[cls])}" fill="none" stroke="{st[i]}" stroke-width="{st[i - 2]}" stroke-linecap="round" stroke-linejoin="round"/>')
+                m.append(use(cls, st[i], st[i - 2]))
             if i == 2 and cls == "tertiary" and trails:
                 # over the neighbourhood streets, under the main roads
-                d_ = "".join(path_d(l) for t in trails for l in t["lines"])
-                m.append(f'<path d="{d_}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>')
-                m.append(f'<path d="{d_}" fill="none" stroke="{TRAIL_GREEN}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>')
+                m.append(use("trail", "#fff", 6))
+                m.append(use("trail", TRAIL_GREEN, 3))
 
     # fixed things labels must avoid
     address = listing["address"]
@@ -899,6 +1003,9 @@ def draw(listing, data, lat, lon, kind):
         x0 = min(max(HX - hw / 2, zone[0]), zone[2] - hw)
         house_label = (x0, HY - 23 - hh, x0 + hw, HY - 23)
     fixed = [house_box, house_label]
+    if kind == "wide":
+        # the page's view switch and scale bar sit over this corner
+        fixed.append((cx0, fr.ch - CORNER_H, cx0 + CORNER_W, fr.ch))
     if kind == "tall":
         fixed += [(14, fr.ch - 56, 14 + 0.5 * fr.k / 69.05 + 60, fr.ch), (fr.cw - 120, fr.ch - 24, fr.cw, fr.ch)]
     text_boxes = []
@@ -981,15 +1088,17 @@ def draw(listing, data, lat, lon, kind):
                 continue
             text_boxes.append(b)
             placed_here.append((px, py))
-            street_labels.append(dict(box=b, i=len(sv), keep=name == house_street))
-            sv.append(f'<text class="st{" maj" if major else ""}" font-size="{size}" text-anchor="middle" transform="translate({cx:.1f},{cy:.1f}) rotate({ang:.1f})">{esc(text)}</text>')
+            # drawn per view (below): a view's places may knock a name out
+            street_labels.append(dict(box=b, keep=name == house_street, cx=cx, cy=cy, ang=ang, w=w, size=size,
+                                      svg=f'<text class="st{" maj" if major else ""}" font-size="{size}" text-anchor="middle" '
+                                          f'transform="translate({cx:.1f},{cy:.1f}) rotate({ang:.1f})">{esc(text)}</text>'))
         if placed_here and not major and name != house_street:
             minors += 1
     street_boxes = list(text_boxes)
 
     # water names
     for _, wname, p in sorted(water_lines, key=lambda w: -len(w[2])):
-        if not wname or any(wname in s for s in sv):
+        if not wname or any(wname in s for s in sv + [l["svg"] for l in street_labels]):
             continue
         w = text_w(wname, 13, "frauncesItalic600")
         for length, seg in sorted(straight_runs(p, 14), key=lambda r: -r[0]):
@@ -1083,7 +1192,9 @@ def draw(listing, data, lat, lon, kind):
         sv.append(f'<a class="lm-pl" href="{esc(href)}" target="_blank" rel="noopener" style="--c:{col}">'
                   f'<text class="lmn" font-size="{size}" text-anchor="middle" fill="{col}" stroke="{halo}">{spans}</text></a>')
 
-    # places: landmarks first, then the nearest of each everyday kind
+    # places: landmarks first, then the nearest of each everyday kind. The
+    # computer map lays them out twice, as two views the page switches
+    # between: the highlights, and every restaurant, cafe and bar.
     pframe = core if kind == "wide" else fr
     marks, lm_dots = [], []
     for lmk in LANDMARKS:
@@ -1103,19 +1214,8 @@ def draw(listing, data, lat, lon, kind):
         if lmk["name"] not in named_inside and d >= 25:
             lm_dots.append((lmk["tier"], d, lmk, x, y))
     lm_dots.sort(key=lambda t: t[:2])
-    places = pick_places(pois, roads, lat, lon, pframe, caps, park_areas(land), marks)
-    for rank, (_, d, lmk, x, y) in enumerate(lm_dots[:caps["landmark"] + 3]):
-        places.append(dict(name=lmk["name"], hint="", cat="landmark", lk=True, col=LM_KIND[lmk["kind"]][0], lat=lmk["lat"],
-                           lon=lmk["lon"], d=d, tags={}, rank=rank, at=(x, y),
-                           href=maps_link(lmk["name"], {}, lmk["lat"], lmk["lon"], roads)))
-    dots = []
-    for p in places:
-        x, y = p.get("at") or fr.xy(p["lat"], p["lon"])
-        lines = split_long(p["name"])
-        dots.append(dict(p, x=x, y=y, lines=lines))
-    crowd = lambda d: -sum(1 for o in dots if math.hypot(o["x"] - d["x"], o["y"] - d["y"]) < 90)
-    placed, leaders, placed_dots = [], [], []
-    kept = {cat: 0 for cat in caps}
+    parks_m2 = park_areas(land)
+    house_street_boxes = [l["box"] for l in street_labels if l["keep"]]
 
     def line_w(i, d):
         w = text_w(d["lines"][i], FS, "inter600" if d.get("lk") else "inter500" if d.get("key") else "inter300")
@@ -1141,90 +1241,152 @@ def draw(listing, data, lat, lon, kind):
         u = ((x3 - x1) * (y2 - y1) - (y3 - y1) * (x2 - x1)) / den
         return 0 < t < 1 and 0 < u < 1
 
-    house_street_boxes = [l["box"] for l in street_labels if l["keep"]]
-    # nearest of each kind first, then the spares in the order they rank
-    for d in sorted(dots, key=lambda d: (not d.get("lk"), not d.get("key"), d["rank"], d["d"] > 1500, crowd(d))):
-        if kept[d["cat"]] >= caps[d["cat"]]:
-            continue
-        if any(overlap((d["x"] - 6, d["y"] - 6, d["x"] + 6, d["y"] + 6), q) for q in [q["box"] for q in placed] + lm_label_boxes):
-            continue  # its dot would sit under a label already drawn
-        w = max(line_w(i, d) for i in range(len(d["lines"]))) + PADX * 2
-        h = LH * len(d["lines"]) + 5
-        best = None
-        for gap in (8, 15, 25, 38, 56):
-            for sd in ("E", "W", "NE", "SE", "NW", "SW", "N", "S"):
-                b = box_for(d["x"], d["y"], w, h, sd, gap)
-                if not in_zone(b):
-                    continue
-                if any(overlap(b, f, 4) for f in fixed + [q["box"] for q in placed]):
-                    continue
-                if any(overlap(b, f, 2) for f in text_boxes if f not in street_boxes):
-                    continue
-                if any(overlap(b, f, 1) for f in house_street_boxes):
-                    continue
-                if any(overlap(b, (o["x"] - 6, o["y"] - 6, o["x"] + 6, o["y"] + 6)) for o in dots
-                       if o is not d and (o["rank"] < caps[o["cat"]] or any(o is q_ for q_ in placed_dots))):
-                    continue
-                ln = leader(d, b)
-                if any(crosses(ln, f) for f in fixed + [q["box"] for q in placed]):
-                    continue
-                if any(crosses(l, b) or seg_cross(ln, l) for l in leaders):
-                    continue
-                cost = gap + 60 * sum(overlap(b, s_) for s_ in street_boxes)
-                if best is None or cost < best[0]:
-                    best = (cost, b)
-        if best is None:
-            continue  # no room: the next nearest of its kind gets a turn
-        placed.append(dict(d, box=best[1]))
-        placed_dots.append(d)
-        leaders.append(leader(d, best[1]))
-        kept[d["cat"]] += 1
-    # a place label wins over the street name it lands on; that street's
-    # other label (or its neighbours) still name it
-    for l in street_labels:
-        if not l["keep"] and any(overlap(l["box"], q["box"]) for q in placed):
-            sv[l["i"]] = ""
-            text_boxes.remove(l["box"])
-    for q in placed:
-        if q["cat"] == "grocery":
-            g = store_outline(q, stores) or (FOOTPRINTS and footprint_at(q["lat"], q["lon"]))
-            if g:
-                m.append(f'<path d="{path_d([fr.xy(p["lat"], p["lon"]) for p in g], True)}" fill="#CFE5E1" stroke="#7FB3AB" stroke-width="1.2" stroke-linejoin="round"/>')
-        elif q["cat"] == "school" and FOOTPRINTS:
-            g = footprint_at(q["lat"], q["lon"])
-            if g:
-                m.append(f'<path d="{path_d([fr.xy(p["lat"], p["lon"]) for p in g], True)}" fill="#DFE6F1" stroke="#AEBFD9" stroke-width="1.2" stroke-linejoin="round"/>')
-    for q in placed:
-        b, x, y, col = q["box"], q["x"], q["y"], q.get("col") or CATS[q["cat"]]
-        cx, cy = min(max(x, b[0]), b[2]), min(max(y, b[1]), b[3])
-        key = q.get("key")
-        g = [f'<a class="lm-pl{" key" if key else ""}" href="{esc(q["href"])}" target="_blank" rel="noopener" style="--c:{col}">']
-        if math.hypot(cx - x, cy - y) > 4:
-            g.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{cx:.1f}" y2="{cy:.1f}" stroke="{col}" stroke-width="{1.6 if key else 1.3}"/>')
-        g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{5.8 if key else 4.8}" fill="{col}" stroke="#fff" stroke-width="1.5"/>')
-        edge = f'stroke="{col}" stroke-width="1.6"' if key else 'stroke="#6a6a6a" stroke-width="1"'
-        g.append(f'<g transform="translate({b[0]:.1f},{b[1]:.1f})"><rect x=".8" y=".8" width="{b[2] - b[0] - 1.6:.1f}" height="{b[3] - b[1] - 1.6:.1f}" fill="#fff" {edge}/>')
-        for i, line in enumerate(q["lines"]):
-            hint = f'<tspan class="hint" dx="4">{esc(q["hint"])}</tspan>' if q["hint"] and i == len(q["lines"]) - 1 else ""
-            g.append(f'<text class="pl{" lk" if q.get("lk") else " key" if key else ""}" x="{PADX}" y="{2.5 + LH * i + LH * 0.74:.1f}">{esc(line)}{hint}</text>')
-        g.append("</g></a>")
-        text_boxes.append(b)
-        sv.append("".join(g))
+    def on_label(px, py, l, pad=4):
+        """True when a point lies on a street name, measured along its own
+        slant (the upright box round a slanted name is mostly empty)."""
+        a = math.radians(l["ang"])
+        dx, dy = px - l["cx"], py - l["cy"]
+        along = dx * math.cos(a) + dy * math.sin(a)
+        across = -dx * math.sin(a) + dy * math.cos(a) + l["size"] * 0.35
+        return abs(along) < l["w"] / 2 + pad and abs(across) < l["size"] / 2 + pad
 
-    # neighbourhood names, wherever they fit
-    if kind == "wide":
-        for e in pois:
-            t = e.get("tags", {})
-            if not t.get("place"):
+    def lay(caps_v, cat_of, every):
+        """One view's places: (svg under the text, svg of the text, places
+        labelled, food places counted). With every, each place of the view
+        that got no label is still drawn, as a bare dot."""
+        base_boxes = list(text_boxes)
+        places = pick_places(pois, roads, lat, lon, pframe, caps_v, parks_m2, marks, cat_of)
+        for rank, (_, d, lmk, x, y) in enumerate(lm_dots[:caps_v["landmark"] + 3] if caps_v["landmark"] else []):
+            places.append(dict(name=lmk["name"], hint="", cat="landmark", lk=True, col=LM_KIND[lmk["kind"]][0], lat=lmk["lat"],
+                               lon=lmk["lon"], d=d, tags={}, rank=rank, at=(x, y),
+                               href=maps_link(lmk["name"], {}, lmk["lat"], lmk["lon"], roads)))
+        dots = []
+        for p in places:
+            x, y = p.get("at") or fr.xy(p["lat"], p["lon"])
+            dots.append(dict(p, x=x, y=y, lines=split_long(p["name"])))
+        crowd = lambda d: -sum(1 for o in dots if math.hypot(o["x"] - d["x"], o["y"] - d["y"]) < 90)
+        placed, leaders, placed_dots = [], [], []
+        kept = {cat: 0 for cat in caps_v}
+        # nearest of each kind first, then the spares in the order they rank
+        corner = fixed[2] if kind == "wide" else None
+        for d in sorted(dots, key=lambda d: (not d.get("lk"), not d.get("key"), d["rank"], d["d"] > 1500, crowd(d))):
+            if kept[d["cat"]] >= caps_v[d["cat"]]:
                 continue
-            x, y = fr.xy(e["lat"], e["lon"])
-            w = text_w(t["name"], 25, "frauncesItalic600")
-            b = (x - w / 2, y - 22, x + w / 2, y + 6)
-            if math.hypot(x - HX, y - HY) > 120 and free(b, 6) and not any(overlap(b, (o["x"] - 8, o["y"] - 8, o["x"] + 8, o["y"] + 8)) for o in placed_dots):
-                text_boxes.append(b)
-                sv.insert(0, f'<text class="nb" x="{x:.1f}" y="{y:.1f}" text-anchor="middle">{esc(t["name"])}</text>')
+            if corner and overlap((d["x"] - 6, d["y"] - 6, d["x"] + 6, d["y"] + 6), corner):
+                continue
+            if any(overlap((d["x"] - 6, d["y"] - 6, d["x"] + 6, d["y"] + 6), q) for q in [q["box"] for q in placed] + lm_label_boxes):
+                continue  # its dot would sit under a label already drawn
+            w = max(line_w(i, d) for i in range(len(d["lines"]))) + PADX * 2
+            h = LH * len(d["lines"]) + 5
+            best = None
+            for gap in (8, 15, 25, 38, 56):
+                for sd in ("E", "W", "NE", "SE", "NW", "SW", "N", "S"):
+                    b = box_for(d["x"], d["y"], w, h, sd, gap)
+                    if not in_zone(b):
+                        continue
+                    if any(overlap(b, f, 4) for f in fixed + [q["box"] for q in placed]):
+                        continue
+                    if any(overlap(b, f, 2) for f in text_boxes if f not in street_boxes):
+                        continue
+                    if any(overlap(b, f, 1) for f in house_street_boxes):
+                        continue
+                    if any(overlap(b, (o["x"] - 6, o["y"] - 6, o["x"] + 6, o["y"] + 6)) for o in dots
+                           if o is not d and (o["rank"] < caps_v[o["cat"]] or any(o is q_ for q_ in placed_dots))):
+                        continue
+                    ln = leader(d, b)
+                    # nor across another label, nor a landmark's name
+                    if any(crosses(ln, f) for f in fixed + [q["box"] for q in placed] + lm_label_boxes):
+                        continue
+                    if any(crosses(l, b) or seg_cross(ln, l) for l in leaders):
+                        continue
+                    cost = gap + 60 * sum(overlap(b, s_) for s_ in street_boxes)
+                    if best is None or cost < best[0]:
+                        best = (cost, b)
+            if best is None:
+                continue  # no room: the next nearest of its kind gets a turn
+            placed.append(dict(d, box=best[1]))
+            placed_dots.append(d)
+            leaders.append(leader(d, best[1]))
+            kept[d["cat"]] += 1
+        # A place wins over a street name its label, dot or leader lands on;
+        # that street's other label (or its neighbours) still name it.
+        hidden = set()
+        steps = [i / 8 for i in range(1, 8)]
+        for n, l in enumerate(street_labels):
+            if l["keep"]:
+                continue
+            if (any(overlap(l["box"], q["box"]) for q in placed) or any(on_label(q["x"], q["y"], l) for q in placed)
+                    or any(on_label(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, l, 1) for x1, y1, x2, y2 in leaders for t in steps)):
+                hidden.add(n)
+                text_boxes.remove(l["box"])
+        under, text = [], []
+        for q in placed:
+            if q["cat"] == "grocery":
+                g = store_outline(q, stores) or (FOOTPRINTS and footprint_at(q["lat"], q["lon"]))
+                if g:
+                    under.append(f'<path d="{path_d([fr.xy(p["lat"], p["lon"]) for p in g], True)}" fill="#CFE5E1" stroke="#7FB3AB" stroke-width="1.2" stroke-linejoin="round"/>')
+            elif q["cat"] == "school" and FOOTPRINTS:
+                g = footprint_at(q["lat"], q["lon"])
+                if g:
+                    under.append(f'<path d="{path_d([fr.xy(p["lat"], p["lon"]) for p in g], True)}" fill="#DFE6F1" stroke="#AEBFD9" stroke-width="1.2" stroke-linejoin="round"/>')
+        n_all = 0
+        if every:
+            got = {(round(q["lat"], 6), round(q["lon"], 6)) for q in placed}
+            seen = set()
+            for e in pois:
+                t = e.get("tags", {})
+                c = cat_of(t)
+                if not c or (e.get("type"), e.get("id")) in seen:
+                    continue
+                seen.add((e.get("type"), e.get("id")))
+                la, lo = (e["lat"], e["lon"]) if "lat" in e else (e["center"]["lat"], e["center"]["lon"])
+                if not pframe.inside(*pframe.xy(la, lo)) or math.hypot((la - lat) * 111000, (lo - lon) * 96000) < 25:
+                    continue
+                n_all += 1
+                if (round(la, 6), round(lo, 6)) not in got:
+                    x, y = fr.xy(la, lo)
+                    under.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="4" fill="{CATS[c[0]]}" stroke="#fff" stroke-width="1.2"/>')
+        for q in placed:
+            b, x, y, col = q["box"], q["x"], q["y"], q.get("col") or CATS[q["cat"]]
+            cx, cy = min(max(x, b[0]), b[2]), min(max(y, b[1]), b[3])
+            key = q.get("key")
+            g = [f'<a class="lm-pl{" key" if key else ""}" href="{esc(q["href"])}" target="_blank" rel="noopener" style="--c:{col}">']
+            if math.hypot(cx - x, cy - y) > 4:
+                g.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{cx:.1f}" y2="{cy:.1f}" stroke="{col}" stroke-width="{1.6 if key else 1.3}"/>')
+            g.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{5.8 if key else 4.8}" fill="{col}" stroke="#fff" stroke-width="1.5"/>')
+            edge = f'stroke="{col}" stroke-width="1.6"' if key else 'stroke="#6a6a6a" stroke-width="1"'
+            g.append(f'<g transform="translate({b[0]:.1f},{b[1]:.1f})"><rect x=".8" y=".8" width="{b[2] - b[0] - 1.6:.1f}" height="{b[3] - b[1] - 1.6:.1f}" fill="#fff" {edge}/>')
+            for i, line in enumerate(q["lines"]):
+                hint = f'<tspan class="hint" dx="4">{esc(q["hint"])}</tspan>' if q["hint"] and i == len(q["lines"]) - 1 else ""
+                g.append(f'<text class="pl{" lk" if q.get("lk") else " key" if key else ""}" x="{PADX}" y="{2.5 + LH * i + LH * 0.74:.1f}">{esc(line)}{hint}</text>')
+            g.append("</g></a>")
+            text_boxes.append(b)
+            text.append("".join(g))
+        # neighbourhood names, wherever they fit, under the rest
+        if kind == "wide":
+            for e in pois:
+                t = e.get("tags", {})
+                if not t.get("place"):
+                    continue
+                x, y = fr.xy(e["lat"], e["lon"])
+                w = text_w(t["name"], 25, "frauncesItalic600")
+                b = (x - w / 2, y - 22, x + w / 2, y + 6)
+                if math.hypot(x - HX, y - HY) > 120 and free(b, 6) and not any(overlap(b, (o["x"] - 8, o["y"] - 8, o["x"] + 8, o["y"] + 8)) for o in placed_dots):
+                    text_boxes.append(b)
+                    text.insert(0, f'<text class="nb" x="{x:.1f}" y="{y:.1f}" text-anchor="middle">{esc(t["name"])}</text>')
+        streets = [l["svg"] for n, l in enumerate(street_labels) if n not in hidden]
+        text_boxes[:] = base_boxes  # the next view starts from the same map
+        return under, streets + text, len(placed), n_all
 
+    views = [("hl", lay(caps, category, False))]
+    if kind == "wide":
+        views.append(("food", lay(CAPS_FOOD, food_category, True)))
+    wrap = (lambda name, parts: f'<g class="lm-v lm-v-{name}">{"".join(parts)}</g>') if kind == "wide" else (lambda name, parts: "".join(parts))
+    m.extend(wrap(name, v[0]) for name, v in views)
     m.extend(sv)
+    m.extend(wrap(name, v[1]) for name, v in views)
+    if kind == "wide":
+        m.append(edge_layers(fr.cw, fr.ch))
     # the house, linked to its listing
     m.append(f'<a class="lm-home" href="{esc(listing["url"])}" target="_blank" rel="noopener" aria-label="{esc(address)} on Compass">')
     lx = house_label[0] + 10 if house_label[0] > HX else house_label[2] - 10 if house_label[2] < HX else HX
@@ -1238,14 +1400,18 @@ def draw(listing, data, lat, lon, kind):
         m.append(f'<g transform="translate(22,{fr.ch - 38})"><path d="{bar}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="square"/><path d="{bar}" fill="none" stroke="#1d1d1d" stroke-width="1.5"/>'
                  f'<text class="sc" x="0" y="23">0</text><text class="sc" x="{half / 2:.1f}" y="23" text-anchor="middle">¼ mile</text><text class="sc" x="{half:.1f}" y="23" text-anchor="middle">½ mile</text></g>')
         m.append(f'<text class="sc" x="{fr.cw - 12}" y="{fr.ch - 10}" text-anchor="end">© OpenStreetMap</text>')
-    attrs = ' preserveAspectRatio="xMidYMid slice"' if kind == "wide" else ""
+    n_food = views[1][1][3] if len(views) > 1 else 0
+    # the page sizes its scale bar from data-mile (map units per mile) and
+    # labels its switch from data-food
+    attrs = f' preserveAspectRatio="xMidYMid slice" data-mile="{fr.k / 69.05:.2f}" data-food="{n_food}"' if kind == "wide" else ""
     svg = (f'<svg class="lm-{kind}"{attrs} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {fr.cw} {fr.ch}" role="img" '
            f'aria-label="Map of the streets around {esc(address)} with nearby parks, schools, restaurants, coffee and grocery">{"".join(m)}</svg>')
-    return svg, fr, len(placed)
+    return svg, fr, views[0][1][2], n_food
 
 
 def build(listing, lat, lon, cache=None):
-    hit = cache / f"{lat:.5f},{lon:.5f}.json" if cache else None
+    # v2: the places fetch takes in fast food, for the food & drink view
+    hit = cache / f"v2-{lat:.5f},{lon:.5f}.json" if cache else None
     if hit and hit.exists():
         data = tuple(json.loads(hit.read_text(encoding="utf-8")))
         if len(data) == 3:  # cached before store buildings were drawn
@@ -1260,19 +1426,31 @@ def build(listing, lat, lon, cache=None):
             hit.write_text(json.dumps(data), encoding="utf-8")
     global FOOTPRINTS
     FOOTPRINTS = load_footprints(lat, lon, cache)
-    wide, fr, n_wide = draw(listing, data, lat, lon, "wide")
-    tall, _, n_tall = draw(listing, data, lat, lon, "tall")
+    wide, fr, n_wide, n_food = draw(listing, data, lat, lon, "wide")
+    tall, _, n_tall, _ = draw(listing, data, lat, lon, "tall")
     # Tall enough that the core fits across the window, never more than 0.8x
     # its drawn size; the sides crop away on narrower windows.
     size = f".lm .lm-wide{{height:min({fr.ch * 0.8:.0f}px,{fr.ch / (CORE_W * 1.04) * 100:.2f}vw)}}"
+    # Laid over the map's bottom-left corner by the page (the map keeps its
+    # places out of it): a scale bar the page sizes to the drawn map, and the
+    # switch between the highlights and every restaurant, cafe and bar.
+    controls = ('<div class="lm-ctl"><div class="lm-scale" aria-hidden="true"><svg height="30"><g transform="translate(1,2)">'
+                '<path class="h" stroke="#fff" stroke-width="5"/><path class="b" stroke="#1d1d1d" stroke-width="1.5"/>'
+                '<text class="t0" y="24">0</text><text class="t1" y="24" text-anchor="middle">\u00bc</text>'
+                '<text class="t2" y="24" text-anchor="middle">\u00bd mile</text></g></svg></div>')
+    if n_food:
+        controls += ('<div class="lm-switch" role="group" aria-label="Places shown on the map">'
+                     '<button type="button" data-view="hl" aria-pressed="true">Highlights</button>'
+                     f'<button type="button" data-view="food" aria-pressed="false">All food &amp; drink ({n_food})</button></div>')
+    controls += "</div>"
     html = (f"<style>{CSS}{size}</style>\n"
-            f'<div class="lm">{wide}{tall}<span class="lm-credit">© OpenStreetMap</span></div>\n')
-    return html, n_wide, n_tall
+            f'<div class="lm">{wide}{tall}{controls}<span class="lm-credit">© OpenStreetMap</span></div>\n')
+    return html, n_wide, n_tall, n_food
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--rebuild", action="store_true", help="redraw maps that already exist")
+    ap.add_argument("--rebuild", action="store_true", help="redraw every map, even those drawn by this very code")
     ap.add_argument("--only", help="just this listing (page slug)")
     ap.add_argument("--cache", type=pathlib.Path, help="keep the raw OpenStreetMap data here and reuse it, for redrawing while tuning")
     args = ap.parse_args()
@@ -1302,21 +1480,22 @@ def main() -> None:
         if args.only and slug != args.only:
             continue
         out = OUT_DIR / f"{slug}.html"
-        if out.exists() and not args.rebuild:
-            continue
+        if out.exists() and not args.rebuild and STAMP in out.read_text(encoding="utf-8")[:200]:
+            continue  # drawn by this very code already
         ll = geo.get(geo_key(l.get("url", "")) or "")
         if not ll:
             log(f"{slug}: no coordinates in geo.json yet; page goes without a map")
             continue
         lon, lat = ll
         try:
-            html, nw, nt = build(l, lat, lon, args.cache)
+            html, nw, nt, nf = build(l, lat, lon, args.cache)
         except Exception as e:  # one listing's map must not cost the others theirs
             failed += 1
             log(f"{slug}: map failed ({e}); page goes without a map until the next run")
             continue
-        out.write_text(html, encoding="utf-8", newline="\n")
-        log(f"{slug}: map drawn, {nw} places on the computer map, {nt} on the phone map, {len(html) // 1024} KB")
+        # a failed redraw (above) leaves the old map up, to be tried again next run
+        out.write_text(STAMP + "\n" + html, encoding="utf-8", newline="\n")
+        log(f"{slug}: map drawn, {nw} places on the computer map ({nf} food & drink), {nt} on the phone map, {len(html) // 1024} KB")
     if not args.only:
         for f in OUT_DIR.glob("*.html"):
             if f.name not in keep:

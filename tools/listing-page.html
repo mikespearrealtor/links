@@ -293,6 +293,21 @@
       mask-image: linear-gradient(to bottom, transparent, #000 80px, #000 calc(100% - 80px), transparent);
     }
     [data-theme="light"] .lm-credit { background: none; bottom: 24px; }
+    /* Over the map's bottom-left corner (the map keeps its places out of
+       it): a scale bar sized to the map as drawn, and the switch between the
+       highlights and every restaurant, cafe and bar. */
+    .lm-ctl { position: absolute; left: 20px; bottom: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    [data-theme="light"] .lm-ctl { bottom: 26px; }
+    .lm-scale svg { display: block; overflow: visible; width: 200px; }
+    .lm-scale path { fill: none; }
+    .lm-scale text { font: 500 11.5px "InterVar", Arial, sans-serif; fill: #1d1d1d; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+    .lm-switch { display: flex; background: #fff; border: 1px solid #6a6a6a; }
+    .lm-switch button { font: 500 13px "InterVar", Arial, sans-serif; color: #1d1d1d; background: none; border: 0; padding: 7px 12px; cursor: pointer; border-radius: 0; }
+    .lm-switch button + button { border-left: 1px solid #6a6a6a; }
+    .lm-switch button[aria-pressed="true"] { background: #111; color: #fff; }
+    .lm-switch button:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+    /* a label the window's edge would cut through is left out instead */
+    .lm .lm-cut { display: none; }
 
     /* ── Agent: laid out like the foot of Mike's printed maps. The photo
        is square and the name, title and contact line fill exactly its
@@ -356,13 +371,16 @@
       .sig .reach a { display: block; }
       .sig .bar, .sig .compass { display: none; }
     }
-    /* Phones: the computer map at full height in a strip you swipe sideways
-       (the page script wraps it and trims it to the part with places).
+    /* Phones and tablets held upright: the computer map at full height in
+       a strip you swipe sideways (the page script wraps it and trims it to
+       the part with places). Shrunk to fit, its labels would be too small.
        Vertical swipes scroll the page as usual; hard top and bottom edges,
        soft side edges and the position bar say it only moves sideways. */
     .sw-hint, .sw-bar { display: none; }
-    @media (max-width: 640px) {
+    @media (max-width: 899px) {
       .lm { --mh: min(700px, 80svh); }
+      /* under the strip, which would scroll the corner away */
+      .lm-ctl { position: static; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 10px 22px; margin: 14px 26px 0; }
       [data-theme="light"] .lm .lm-wide { -webkit-mask-image: none; mask-image: none; }
       .sw {
         overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
@@ -386,6 +404,8 @@
       .sw-bar { display: block; position: relative; height: 2px; margin: 12px 26px 0; background: #dddddd; }
       .sw-thumb { position: absolute; top: 0; height: 2px; background: #111111; }
     }
+    /* Phones keep to the highlights. */
+    @media (max-width: 640px) { .lm-ctl { display: none; } }
 
     /* ── Computers: title, price, facts and buttons on the left, the photo
        fading in on the right (so tall homes aren't cropped), then a row of
@@ -761,7 +781,7 @@
         open(0);
       });
     })();
-    // Phones: the computer map in a sideways strip. It is trimmed to what a
+    // Phones and upright tablets: the computer map in a sideways strip. It is trimmed to what a
     // computer shows plus a margin (all the places sit there; the rest is
     // empty streets drawn for very wide screens) and starts on the house.
     (function () {
@@ -776,7 +796,7 @@
       lm.appendChild(hint);
       var bar = document.createElement('div'); bar.className = 'sw-bar'; bar.innerHTML = '<div class="sw-thumb"></div>';
       lm.parentNode.insertBefore(bar, lm.nextSibling);
-      var thumb = bar.firstChild, phone = matchMedia('(max-width: 640px)');
+      var thumb = bar.firstChild, phone = matchMedia('(max-width: 899px)'), ctl = lm.querySelector('.lm-ctl');
 
       function paint() {
         if (!sc.scrollWidth) return;
@@ -786,7 +806,10 @@
       function home() { sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2; paint(); }
       function fit() {
         wide.setAttribute('viewBox', phone.matches ? ((W - KEEP) / 2) + ' 0 ' + KEEP + ' ' + H : vb);
+        // the switch and scale bar go under the strip and its position bar
+        if (ctl) phone.matches ? bar.parentNode.insertBefore(ctl, bar.nextSibling) : lm.appendChild(ctl);
         if (phone.matches) home();
+        lm.dispatchEvent(new Event('lm-fit'));
       }
       fit();
       phone.addEventListener ? phone.addEventListener('change', fit) : phone.addListener(fit);
@@ -815,6 +838,57 @@
         }, { threshold: 0.6 });
         io.observe(sc);
       } else shown = true;
+    })();
+    // The map's switch, its scale bar, and labels the window's edge would cut.
+    (function () {
+      var lm = document.querySelector('.lm'), wide = lm && lm.querySelector('.lm-wide');
+      if (!wide) return;
+      var ctl = document.querySelector('.lm-ctl'), mile = +wide.getAttribute('data-mile');
+      // The view not shown is taken out of the page, not just hidden: left in
+      // (even display:none) its hundreds of links made every hover restyle
+      // twice the map. A marker keeps its place for when it comes back.
+      var views = { hl: [], food: [] };
+      [].forEach.call(wide.querySelectorAll('.lm-v'), function (g) {
+        views[g.classList.contains('lm-v-food') ? 'food' : 'hl'].push({ g: g, at: document.createComment('') });
+      });
+      function park(v) { views[v].forEach(function (s) { if (s.g.parentNode) s.g.replaceWith(s.at); }); }
+      function show(v) { views[v].forEach(function (s) { if (s.at.parentNode) s.at.replaceWith(s.g); }); }
+      // labels of both views, measured as each is first drawn (below)
+      var labels = [].map.call(wide.querySelectorAll('a.lm-pl, text.nb'), function (el) { return { el: el, b: null }; });
+      park('food');
+      if (ctl) ctl.querySelectorAll('.lm-switch button').forEach(function (b) {
+        // an instant swap: a crossfade repaints the whole map every frame
+        b.addEventListener('click', function () {
+          var food = b.dataset.view === 'food';
+          show(food ? 'food' : 'hl'); park(food ? 'hl' : 'food');
+          lm.classList.toggle('food', food);
+          ctl.querySelectorAll('.lm-switch button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+          draw();
+        });
+      });
+      // Each label's extent, measured the first time it is drawn (a view out
+      // of the page measures as nothing).
+      function draw() {
+        var vb = wide.viewBox.baseVal, r = wide.getBoundingClientRect();
+        if (!r.width || !r.height || !vb.width) return;
+        var s = Math.max(r.width / vb.width, r.height / vb.height);   // slice: the larger fit
+        var x0 = vb.x + (vb.width - r.width / s) / 2, x1 = x0 + r.width / s;
+        labels.forEach(function (l) {
+          if (!l.b) { var b = l.el.getBBox(); if (!b.width) return; l.b = { x: b.x, width: b.width }; }
+          l.el.classList.toggle('lm-cut', l.b.x < x0 + 2 || l.b.x + l.b.width > x1 - 2);
+        });
+        var sc = ctl && ctl.querySelector('.lm-scale');
+        if (!sc || !mile) return;
+        var half = s * mile / 2, q = half / 2, bar = 'M0 0v7h' + half.toFixed(1) + 'v-7M' + q.toFixed(1) + ' 3v4';
+        sc.querySelectorAll('path').forEach(function (pa) { pa.setAttribute('d', bar); });
+        sc.querySelector('.t1').setAttribute('x', q.toFixed(1));
+        sc.querySelector('.t2').setAttribute('x', half.toFixed(1));
+        sc.querySelector('svg').style.width = (half + 40) + 'px';
+      }
+      draw();
+      lm.addEventListener('lm-fit', draw);
+      addEventListener('resize', draw);
+      addEventListener('load', draw);
     })();
   </script>
 </body>

@@ -202,9 +202,20 @@ def compact_path(d: str) -> str:
     deltas: list[str] = []
 
     def flush():
-        if deltas:
-            out.append("l" + _join(deltas))
-            deltas.clear()
+        # a run of steps as one "l", except that a step straight across or
+        # straight down is a one-number "h" or "v"
+        run: list[str] = []
+        for dx, dy in zip(deltas[::2], deltas[1::2]):
+            if dx == "0" or dy == "0":
+                if run:
+                    out.append("l" + _join(run))
+                    run = []
+                out.append(("v" + dy) if dx == "0" else ("h" + dx))
+            else:
+                run += [dx, dy]
+        if run:
+            out.append("l" + _join(run))
+        deltas.clear()
 
     while i < len(toks):
         c = toks[i]
@@ -224,7 +235,10 @@ def compact_path(d: str) -> str:
             return d
         if c == "M" or cur is None:
             flush()
-            out.append("M" + _join([_num(x), _num(y)]))
+            # a new shape: stepped to from the last one when that is shorter
+            a = "M" + _join([_num(x), _num(y)])
+            r = "m" + _join([_num(x - cur[0]), _num(y - cur[1])]) if cur is not None else a
+            out.append(r if len(r) < len(a) else a)
             start = (x, y)
         else:
             deltas += [_num(x - cur[0]), _num(y - cur[1])]
