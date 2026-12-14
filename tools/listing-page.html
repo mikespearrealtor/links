@@ -874,7 +874,7 @@
         var s = Math.max(r.width / vb.width, r.height / vb.height);   // slice: the larger fit
         var x0 = vb.x + (vb.width - r.width / s) / 2, x1 = x0 + r.width / s;
         labels.forEach(function (l) {
-          if (!l.b) { var b = l.el.getBBox(); if (!b.width) return; l.b = { x: b.x, width: b.width }; }
+          if (!l.b) { var b = l.el.getBBox(); if (!b.width) return; l.b = { x: b.x, width: b.width, y: b.y, height: b.height }; }
           l.el.classList.toggle('lm-cut', l.b.x < x0 + 2 || l.b.x + l.b.width > x1 - 2);
         });
         var sc = ctl && ctl.querySelector('.lm-scale');
@@ -884,6 +884,14 @@
         sc.querySelector('.t1').setAttribute('x', q.toFixed(1));
         sc.querySelector('.t2').setAttribute('x', half.toFixed(1));
         sc.querySelector('svg').style.width = (half + 40) + 'px';
+        // on a small window the bar covers more of the map: it goes when a
+        // label of the view on screen would sit under it
+        var c = sc.getBoundingClientRect(), y0 = vb.y + (vb.height - r.height / s) / 2;
+        sc.style.visibility = c.top < r.bottom && labels.some(function (l) {
+          if (!l.b || !l.el.isConnected || l.el.classList.contains('lm-cut')) return false;
+          var x = r.left + (l.b.x - x0) * s, y = r.top + (l.b.y - y0) * s;
+          return x < c.right && x + l.b.width * s > c.left && y < c.bottom && y + l.b.height * s > c.top;
+        }) ? 'hidden' : '';
       }
       draw();
       lm.addEventListener('lm-fit', draw);
