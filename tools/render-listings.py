@@ -130,6 +130,12 @@ HIT_R = 9.0
 # own dot, packed beside the others instead (see spread()).
 BUNDLE_DOT = 6.4
 BUNDLE_TEXT = 7.0
+# The count sits on the alphabetic baseline, dropped by half a digit's height
+# (Inter's figures are 0.727em tall), so the ink - not the font's notional
+# em box - is what gets centred. dominant-baseline: central centres the em
+# box, which lands differently in every browser and font and left the
+# numeral visibly high in Chrome. In em, it scales with the zoom's font-size.
+COUNT_DY = "0.36em"
 
 # Under the dots, homes that have neighbours also contribute a wide, faint,
 # blurred disc, which stack into a warm patch over Montrose, River Oaks and
@@ -1037,7 +1043,7 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
         if units.get(key, 1) > 1:
             css = "map-count is-pending" if key in pending else "map-count"
             svg.append(f'  <text class="{css}" data-home="{esc(key)}" x="{x:.1f}" '
-                       f'y="{y:.1f}" font-size="{BUNDLE_TEXT:g}" aria-hidden="true">'
+                       f'y="{y:.1f}" dy="{COUNT_DY}" font-size="{BUNDLE_TEXT:g}" aria-hidden="true">'
                        f'{units[key]}</text>')
 
     # The homes the frame left out but could still reach are drawn too, at their
