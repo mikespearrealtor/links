@@ -1330,6 +1330,12 @@
        a link; lit, its unit links darken instead - they are where it goes. */
     div.row.is-building.is-lit .row-main::after { transform: scaleX(0); }
     .row.is-building.is-lit .row-unit { text-decoration-color: var(--hint); }
+    /* With the pointer on the row itself, only the unit under it darkens,
+       so it is clear which one a click will open. Lit from the map, all of
+       them do - the marker stands for every unit. */
+    @media (hover: hover) {
+      .row.is-building:hover .row-unit:not(:hover) { text-decoration-color: var(--faint); }
+    }
     @media (hover: hover) {
       .row-unit:hover,
       .row-prices a:hover { text-decoration: underline; text-decoration-color: var(--hint); text-underline-offset: 3px; }
@@ -1699,6 +1705,10 @@
       text-anchor: middle;
       dominant-baseline: central;
       pointer-events: none;
+      /* Without this the browser fits the numeral to whole pixels at every
+         size it passes through, so while the marker grows smoothly on hover
+         (or with a zoom) the number jumps in steps inside it. */
+      text-rendering: geometricPrecision;
       transform-box: fill-box;
       transform-origin: center;
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
