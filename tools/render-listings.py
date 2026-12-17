@@ -83,7 +83,8 @@ NEW_DAYS = 14
 # so this credits Compass rather than the MLS/HAR feed.
 ATTRIBUTION = (
     "Listing information from Compass. All information should be "
-    "independently verified. Mike Spear, Compass RE Texas, LLC."
+    "independently verified. Bayous on the maps \u00a9 OpenStreetMap "
+    "contributors. Mike Spear, Compass RE Texas, LLC."
 )
 
 # Texas is a non-disclosure state: closed sale prices are not public, and
@@ -977,7 +978,8 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
     svg += ["  " + line for line in
             layer(basemap, "loopFill", "map-loop-fill", closed=True)
             + layer(basemap, "waterArea", "map-water-area", closed=True)
-            + layer(basemap, "water", "map-water")]
+            + layer(basemap, "water", "map-water")
+            + layer(basemap, "waterMajor", "map-water is-major")]
     # Over the water, under the roads, and blended rather than stacked. Buffalo
     # Bayou runs straight through the middle of the glow, and with the glow
     # underneath it the bayou cut a cold line across a warm patch. Blending

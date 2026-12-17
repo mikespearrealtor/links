@@ -40,6 +40,7 @@ import argparse
 import json
 import math
 import pathlib
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -69,6 +70,24 @@ ROADS = (f"{TIGERWEB}/Transportation/MapServer", 2)      # Primary Roads
 ARTERIALS = (f"{TIGERWEB}/Transportation/MapServer", 4)  # Secondary Roads
 WATER_LINES = (f"{TIGERWEB}/Hydro/MapServer", 0)         # Linear Hydrography
 WATER_AREAS = (f"{TIGERWEB}/Hydro/MapServer", 1)         # Areal Hydrography
+
+# The bayous themselves come from OpenStreetMap, which has each one as a
+# continuous centreline. TIGER's linear hydrography has gaps exactly where
+# the water matters most - Buffalo Bayou through River Oaks and Allen Parkway
+# exists there only as a lake polygon, so it was drawn as that polygon's
+# outline: two jagged banks a unit apart that read as a sawtooth once zoomed.
+# TIGER stays as the fallback when Overpass is down.
+OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+]
+OSM_BAYOUS = {"Buffalo Bayou", "White Oak Bayou", "Little White Oak Bayou",
+              "Brays Bayou", "Sims Bayou", "Greens Bayou", "Hunting Bayou",
+              "Halls Bayou", "Carpenters Bayou", "Keegans Bayou",
+              "Berry Bayou", "Vince Bayou"}
+# The two that carry the city's shape get a heavier line.
+MAJOR_BAYOUS = {"Buffalo Bayou", "White Oak Bayou", "Brays Bayou"}
 
 USER_AGENT = "Mozilla/5.0 (compatible; mikespear.com basemap build)"
 TIMEOUT = 120
@@ -112,10 +131,20 @@ WATER_AREA_CLASSES = {"H3010", "H3020"}
 # reaching more than about a mile and a half is a waterway, not a pond.
 WATER_AREA_MIN_SPAN = 25.0
 
-# Douglas-Peucker tolerance in SVG units. At 0.7 the simplification is
-# invisible at the size this renders and roughly halves the byte count.
-SIMPLIFY = 0.7
-WATER_SIMPLIFY = 0.9
+# With OSM's centreline drawing Buffalo Bayou, that lake polygon is only
+# worth keeping where the water is genuinely wide: from the Turning Basin
+# east, where it becomes the Ship Channel. West of here it is a channel a
+# unit or two across, and its outline is the sawtooth OSM replaced.
+SHIP_CHANNEL_WEST = -95.30
+
+# Douglas-Peucker tolerance in SVG units. The map zooms to 4x, where a unit
+# is about six screen pixels: at the old 0.7 every curve became a chain of
+# visible straight segments with corners between them. 0.2 keeps the error
+# around a pixel at full zoom. Only the bayous are drawn as curves: TIGER
+# draws each freeway as several overlapping lines (one per carriageway,
+# plus ramps), and curving those made every interchange wobble.
+SIMPLIFY = 0.2
+WATER_SIMPLIFY = 0.2
 # How far outside the frame a vertex may sit before the line is cut. A little
 # slack keeps roads bleeding past the edge instead of stopping short of it.
 BLEED = 6.0
@@ -247,6 +276,21 @@ def collect(features: list[dict], keep, tolerance: float) -> list[list]:
     return runs
 
 
+def clip_east(ring: list, x0: float) -> list:
+    """One closed ring cut to the part east of x = x0 (Sutherland-Hodgman
+    against a single vertical edge)."""
+    out = []
+    for i, cur in enumerate(ring):
+        prev = ring[i - 1]
+        inside_cur, inside_prev = cur[0] >= x0, prev[0] >= x0
+        if inside_cur != inside_prev:
+            t = (x0 - prev[0]) / (cur[0] - prev[0])
+            out.append((x0, prev[1] + t * (cur[1] - prev[1])))
+        if inside_cur:
+            out.append(cur)
+    return out
+
+
 def span_of(feature: dict) -> float:
     """The diagonal of a feature's projected bounding box, in SVG units."""
     points = [project(float(c[0]), float(c[1]))
@@ -325,17 +369,222 @@ def point_to_segment(x: float, y: float, x1: float, y1: float,
     return math.hypot(x - (x1 + along * dx), y - (y1 + along * dy))
 
 
-def to_path(runs: list[list], close: bool = False) -> str:
-    """SVG path data. One decimal is a third of a pixel at display size."""
-    suffix = "Z" if close else ""
-    return "".join(
-        "M" + " ".join(f"{x:.1f},{y:.1f}" for x, y in run) + suffix
-        for run in runs if len(run) > 1)
+# TIGER draws one freeway many times over: a line per carriageway, and again
+# for every route that shares the road (US 59, I-69 and "Southwest Fwy" are
+# the same pavement). Stacked, they drew as a thick smear that split apart
+# at every interchange into stubs and splayed ends. merge_parallel() keeps
+# one line for each stretch of road: a line is dropped wherever it runs
+# within MERGE_NEAR units of one already kept, heading the same way. A road
+# crossing another is heading a different way, so it is never cut there.
+MERGE_NEAR = 1.2          # about 110 m - wider than any carriageway split
+MERGE_HEADING = 30.0      # degrees; closer to parallel than this is the same road
+MERGE_MIN = 3.0           # a leftover shorter than this is a ramp stub
+MERGE_STEP = 0.25
+
+
+def densify(run: list) -> list:
+    """The run with points every MERGE_STEP units, so coverage is checked
+    along the line and not just at the vertices TIGER happened to store."""
+    out = [run[0]]
+    for a, b in zip(run, run[1:]):
+        n = max(1, int(math.dist(a, b) / MERGE_STEP))
+        out.extend((a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n)
+                   for k in range(1, n + 1))
+    return out
+
+
+def run_length(run: list) -> float:
+    return sum(math.dist(a, b) for a, b in zip(run, run[1:]))
+
+
+class Drawn:
+    """Segments already on the map, bucketed so a nearby search stays cheap."""
+    CELL = 2.0
+
+    def __init__(self):
+        self.cells: dict = {}
+
+    def add(self, run: list) -> None:
+        for a, b in zip(run, run[1:]):
+            for x, y in (a, b):
+                key = (int(x // self.CELL), int(y // self.CELL))
+                self.cells.setdefault(key, []).append((a, b))
+
+    def covers(self, x: float, y: float, heading: float) -> bool:
+        cx, cy = int(x // self.CELL), int(y // self.CELL)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for a, b in self.cells.get((cx + dx, cy + dy), ()):
+                    if point_to_segment(x, y, *a, *b) > MERGE_NEAR:
+                        continue
+                    other = math.atan2(b[1] - a[1], b[0] - a[0])
+                    off = abs((heading - other + math.pi / 2) % math.pi - math.pi / 2)
+                    if off < math.radians(MERGE_HEADING):
+                        return True
+        return False
+
+
+def merge_parallel(runs: list[list], drawn: Drawn) -> list[list]:
+    """The parts of `runs` not already drawn, longest lines first.
+
+    A kept piece takes one point either side of where it leaves and rejoins
+    the road it was running beside, so the two stay joined instead of
+    leaving a gap at every merge.
+    """
+    kept = []
+    for run in sorted((densify(r) for r in runs if len(r) > 1),
+                      key=run_length, reverse=True):
+        pieces, piece = [], []
+        for i, (x, y) in enumerate(run):
+            a, b = run[max(0, i - 2)], run[min(len(run) - 1, i + 2)]
+            heading = math.atan2(b[1] - a[1], b[0] - a[0])
+            if not drawn.covers(x, y, heading):
+                if not piece and i > 0:
+                    piece.append(run[i - 1])
+                piece.append((x, y))
+            elif piece:
+                piece.append((x, y))
+                pieces.append(piece)
+                piece = []
+        if piece:
+            pieces.append(piece)
+        for piece in pieces:
+            if run_length(piece) >= MERGE_MIN:
+                drawn.add(piece)
+                kept.append(piece)
+    return kept
+
+
+def to_path(runs: list[list], close: bool = False, smooth: bool = False) -> str:
+    """SVG path data. One decimal is a third of a pixel at display size.
+
+    With `smooth`, each run is drawn as a Catmull-Rom curve through its
+    points (as cubic Beziers), so a meander or an interchange ramp bends
+    instead of turning a corner at every vertex the simplifier kept. The
+    curve passes through every kept point, so it never strays from the line
+    by more than the simplifier already allowed.
+    """
+    def fmt(x: float, y: float) -> str:
+        return f"{x:.1f},{y:.1f}"
+
+    def rel(x: float, y: float) -> str:
+        # Relative offsets, rounded against the rounded pen position so the
+        # error never accumulates along a long line. Most are a single digit
+        # and a decimal, which is what keeps a curve through every vertex
+        # from tripling the byte count.
+        return f"{x:.1f},{y:.1f}".replace("-0.0", "0.0").replace(".0,", ",").removesuffix(".0")
+
+    out = []
+    for run in runs:
+        if len(run) < 2:
+            continue
+        if not smooth or len(run) < 3:
+            out.append("M" + " ".join(fmt(x, y) for x, y in run)
+                       + ("Z" if close else ""))
+            continue
+        pen = (round(run[0][0], 1), round(run[0][1], 1))
+        parts = ["M" + fmt(*pen) + "c"]
+        for i in range(len(run) - 1):
+            p0 = run[i - 1] if i > 0 else run[i]
+            p1, p2 = run[i], run[i + 1]
+            p3 = run[i + 2] if i + 2 < len(run) else p2
+            c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+            c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+            end = (round(p2[0], 1), round(p2[1], 1))
+            seg = " ".join(rel(px - pen[0], py - pen[1]) for px, py in (c1, c2, end))
+            parts.append((" " if i else "") + seg)
+            pen = end
+        out.append("".join(parts) + ("Z" if close else ""))
+    return "".join(out)
+
+
+def overpass(query: str) -> dict:
+    """One Overpass query, trying each mirror in turn."""
+    last = None
+    # The public mirrors refuse bursts with a busy page instead of JSON, so
+    # a second lap after a pause usually gets through.
+    for url in OVERPASS + OVERPASS:
+        if last is not None and url == OVERPASS[0]:
+            time.sleep(30)
+        data = urllib.parse.urlencode({"data": query}).encode()
+        request = urllib.request.Request(url, data=data,
+                                         headers={"User-Agent": USER_AGENT})
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError,
+                OSError) as exc:
+            last = exc
+    raise RuntimeError(f"Overpass unavailable: {last}")
+
+
+def chain(ways: list[list]) -> list[list]:
+    """Join OSM ways that meet end to end into longer lines.
+
+    A bayou arrives as a dozen ways split wherever someone edited it. Drawn
+    as they are, each join is a place the curve restarts and can kink;
+    joined, the smoothing runs straight through.
+    """
+    lines = [list(w) for w in ways if len(w) > 1]
+    joined = True
+    while joined:
+        joined = False
+        for i in range(len(lines)):
+            for j in range(len(lines)):
+                if i == j or not lines[i] or not lines[j]:
+                    continue
+                a, b = lines[i], lines[j]
+                if a[-1] == b[0]:
+                    lines[i] = a + b[1:]
+                elif a[-1] == b[-1]:
+                    lines[i] = a + b[-2::-1]
+                elif a[0] == b[-1]:
+                    lines[i] = b + a[1:]
+                elif a[0] == b[0]:
+                    lines[i] = b[::-1] + a[1:]
+                else:
+                    continue
+                lines[j] = []
+                joined = True
+        lines = [line for line in lines if line]
+    return lines
+
+
+def osm_bayous(saved: str | None = None) -> tuple[list[list], list[list]]:
+    """(major, minor) bayou centrelines from OSM, projected, clipped and
+    simplified. `saved` is an Overpass JSON answer kept from an earlier run,
+    for when the public servers are down - the bayous rarely move."""
+    south, west = MAP_SOUTH - 0.05, MAP_WEST - 0.05
+    north, east = MAP_NORTH + 0.05, MAP_EAST + 0.05
+    if saved:
+        payload = json.loads(pathlib.Path(saved).read_text(encoding="utf-8"))
+    else:
+        payload = overpass(
+            f'[out:json][timeout:90];way["waterway"~"^(river|stream|canal)$"]'
+            f'["name"~"Bayou"]({south},{west},{north},{east});out geom;')
+    by_name: dict = {}
+    for element in payload.get("elements", []):
+        name = (element.get("tags") or {}).get("name")
+        if name in OSM_BAYOUS and element.get("geometry"):
+            by_name.setdefault(name, []).append(
+                [(round(g["lon"], 7), round(g["lat"], 7)) for g in element["geometry"]])
+    major, minor = [], []
+    for name, ways in by_name.items():
+        for line in chain(ways):
+            projected = [project(lon, lat) for lon, lat in line]
+            for run in runs_inside(projected):
+                (major if name in MAJOR_BAYOUS else minor).append(
+                    simplify(run, WATER_SIMPLIFY))
+    if not major:
+        raise RuntimeError("OSM returned no major bayous")
+    return major, minor
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=str(REPO_ROOT / "basemap.json"))
+    parser.add_argument("--osm-json", help="build the bayous from a saved "
+                        "Overpass answer instead of querying Overpass")
     parser.add_argument("--dry-run", action="store_true",
                         help="report sizes without writing the file")
     args = parser.parse_args()
@@ -380,8 +629,16 @@ def main() -> None:
           f"worst stray {ring_error(ring, loop_vertices):.2f} units")
 
     loops = collect(roads, is_loop, SIMPLIFY)
-    freeways = collect(roads, is_freeway, SIMPLIFY)
-    tollways = collect(roads, is_toll, SIMPLIFY)
+    # One line per stretch of road (see merge_parallel): 610 first, so a
+    # freeway running alongside it gives way, then freeways, then tollways.
+    # Simplified after merging, so the merge works on TIGER's own detail.
+    drawn = Drawn()
+    for run in loops:
+        drawn.add(densify(run))
+    freeways = [simplify(run, SIMPLIFY)
+                for run in merge_parallel(collect(roads, is_freeway, 0), drawn)]
+    tollways = [simplify(run, SIMPLIFY)
+                for run in merge_parallel(collect(roads, is_toll, 0), drawn)]
 
     # State highways and spurs - Old Spanish Trail, Wayside, Hwy 3. Not many,
     # but they break up the empty ground between the freeways, which is most
@@ -395,7 +652,15 @@ def main() -> None:
 
     # Water is a nicety, not a requirement: if the Hydro service is down the
     # map is still a map, so this does not take the build with it.
-    water_lines, water_areas = [], []
+    water_lines, water_areas, water_major = [], [], []
+    osm_ok = False
+    try:
+        water_major, water_lines = osm_bayous(args.osm_json)
+        osm_ok = True
+        print(f"OSM returned {len(water_major)} major and {len(water_lines)} "
+              "minor bayou line(s).")
+    except (RuntimeError, OSError) as exc:
+        print(f"WARNING: no OSM bayous ({exc}); falling back to TIGER lines.")
     try:
         lines = fetch(WATER_LINES, "NAME,MTFCC")
         areas = fetch(WATER_AREAS, "NAME,MTFCC")
@@ -406,11 +671,31 @@ def main() -> None:
 
         def is_open_water(feature: dict) -> bool:
             mtfcc = (feature.get("properties") or {}).get("MTFCC")
+            # With OSM's centreline for Buffalo Bayou, the unclassed lake
+            # polygon TIGER uses for it is no longer needed - and its outline
+            # is the sawtooth this whole change is about.
             return (mtfcc in WATER_AREA_CLASSES
                     or span_of(feature) >= WATER_AREA_MIN_SPAN)
 
-        water_lines = collect(lines, is_bayou, WATER_SIMPLIFY)
-        water_areas = collect(areas, is_open_water, WATER_SIMPLIFY)
+        if not osm_ok:
+            water_lines = collect(lines, is_bayou, WATER_SIMPLIFY)
+        if osm_ok:
+            # Classed river polygons as they are; the size-kept ones only
+            # east of the Turning Basin.
+            classed = [f for f in areas if is_open_water(f)
+                       and (f.get("properties") or {}).get("MTFCC") in WATER_AREA_CLASSES]
+            sized = [f for f in areas if is_open_water(f) and f not in classed]
+            x0, _ = project(SHIP_CHANNEL_WEST, MAP_NORTH)
+            water_areas = collect(classed, lambda f: True, WATER_SIMPLIFY)
+            for feature in sized:
+                for line in lines_of(feature):
+                    cut = clip_east([project(float(c[0]), float(c[1]))
+                                      for c in line], x0)
+                    for run in runs_inside(cut):
+                        if len(run) > 2:
+                            water_areas.append(simplify(run, WATER_SIMPLIFY))
+        else:
+            water_areas = collect(areas, is_open_water, WATER_SIMPLIFY)
 
         # Worth reporting: these are the polygons kept purely because of their
         # size, so if the threshold ever starts letting ponds through, this is
@@ -431,7 +716,8 @@ def main() -> None:
         "frame": {"west": MAP_WEST, "east": MAP_EAST,
                   "south": MAP_SOUTH, "north": MAP_NORTH},
         "viewBox": [MAP_W, MAP_H],
-        "source": "US Census Bureau TIGER/Line (public domain)",
+        "source": ("US Census Bureau TIGER/Line (public domain); bayous "
+                   "\u00a9 OpenStreetMap contributors (ODbL)"),
         # The Loop twice over. The line drawn on the map is TIGER's own
         # geometry, kinks and all, because the rebuilt ring is smooth enough
         # to look sketched when you stroke it. The ring is only ever the fill
@@ -441,13 +727,14 @@ def main() -> None:
         "freeways": to_path(freeways),
         "tollways": to_path(tollways),
         "arterials": to_path(arterials),
-        "water": to_path(water_lines),
+        "waterMajor": to_path(water_major, smooth=True),
+        "water": to_path(water_lines, smooth=True),
         "waterArea": to_path(water_areas, close=True),
     }
     body = json.dumps(basemap, indent=2) + "\n"
 
     for key in ("loop", "loopFill", "freeways", "tollways", "arterials",
-                "water", "waterArea"):
+                "waterMajor", "water", "waterArea"):
         print(f"  {key:>10}: {len(basemap[key]):6,} bytes")
     print(f"  viewBox 0 0 {MAP_W} {MAP_H}")
 
