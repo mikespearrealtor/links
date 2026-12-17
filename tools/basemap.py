@@ -380,6 +380,10 @@ MERGE_NEAR = 1.2          # about 110 m - wider than any carriageway split
 MERGE_HEADING = 30.0      # degrees; closer to parallel than this is the same road
 MERGE_MIN = 3.0           # a leftover shorter than this is a ramp stub
 MERGE_STEP = 0.25
+# A merged line can stop a little short of the road it joins - the copy it
+# gave way to was the one that reached the junction. Any loose end within
+# SNAP_REACH of another road is drawn on to meet it.
+SNAP_REACH = 4.0
 
 
 def densify(run: list) -> list:
@@ -453,6 +457,43 @@ def merge_parallel(runs: list[list], drawn: Drawn) -> list[list]:
                 drawn.add(piece)
                 kept.append(piece)
     return kept
+
+
+def nearest_on(x: float, y: float, segments) -> tuple[float, tuple]:
+    """(distance, point) of the closest spot on any of `segments`."""
+    best = (math.inf, (x, y))
+    for (x1, y1), (x2, y2) in segments:
+        dx, dy = x2 - x1, y2 - y1
+        span = dx * dx + dy * dy
+        t = 0.0 if span == 0 else max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / span))
+        px, py = x1 + t * dx, y1 + t * dy
+        d = math.hypot(x - px, y - py)
+        if d < best[0]:
+            best = (d, (px, py))
+    return best
+
+
+def join_ends(runs: list[list], others: list[list]) -> list[list]:
+    """Extend each loose end of `runs` onto the nearest other road within
+    SNAP_REACH, so a merged freeway meets its junction instead of stopping
+    a few hundred metres short. An end already touching a road is left be,
+    and a run never snaps to itself."""
+    everything = runs + others
+    out = []
+    for index, run in enumerate(runs):
+        run = list(run)
+        for end in (0, -1):
+            x, y = run[end]
+            segments = [(a, b) for j, other in enumerate(everything) if j != index
+                        for a, b in zip(other, other[1:])]
+            dist, point = nearest_on(x, y, segments)
+            if 0.3 < dist <= SNAP_REACH:
+                if end == 0:
+                    run.insert(0, point)
+                else:
+                    run.append(point)
+        out.append(run)
+    return out
 
 
 def to_path(runs: list[list], close: bool = False, smooth: bool = False) -> str:
@@ -639,6 +680,8 @@ def main() -> None:
                 for run in merge_parallel(collect(roads, is_freeway, 0), drawn)]
     tollways = [simplify(run, SIMPLIFY)
                 for run in merge_parallel(collect(roads, is_toll, 0), drawn)]
+    freeways = join_ends(freeways, loops + tollways)
+    tollways = join_ends(tollways, loops + freeways)
 
     # State highways and spurs - Old Spanish Trail, Wayside, Hwy 3. Not many,
     # but they break up the empty ground between the freeways, which is most
