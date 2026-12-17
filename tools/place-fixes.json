@@ -28,5 +28,14 @@
 {"osm": "way/691310662", "was": "P.F. Chang's", "now": null, "why": "left Highland Village for 5251 Westheimer in December 2021"},
 {"osm": "node/6997256256", "was": "XX3", "now": null, "why": "listed at 2900 Travis in Midtown now, not Virginia Street"},
 {"osm": "way/674007080", "was": "La Villa", "now": null, "why": "other restaurants are at 4315 Montrose now; no sign of this one"},
-{"osm": "node/11920668125", "was": "European Bakery & Coffee", "now": null, "why": "not found in any listing of The Galleria; the bakery found there is Noix"}
+{"osm": "node/11920668125", "was": "European Bakery & Coffee", "now": null, "why": "not found in any listing of The Galleria; the bakery found there is Noix"},
+{"osm": "node/2611731354", "was": "Baker Servery", "now": null, "why": "a Rice student dining hall, not a restaurant"},
+{"osm": "way/158286525", "was": "Seibel Servery", "now": null, "why": "a Rice student dining hall, not a restaurant"},
+{"osm": "way/207525185", "was": "South Servery", "now": null, "why": "a Rice student dining hall, not a restaurant"},
+{"osm": "way/255487611", "was": "North Servery", "now": null, "why": "a Rice student dining hall, not a restaurant"},
+{"osm": "way/1549692076", "was": "South Main Servery", "now": null, "why": "a Rice student dining hall, not a restaurant"},
+{"osm": "relation/12253973", "was": "West Servery", "now": null, "why": "a Rice student dining hall, not a restaurant"},
+{"osm": "way/1551417623", "was": "Baker Kitchen", "now": null, "why": "a Rice student dining hall, not a restaurant"},
+{"osm": "node/8398624578", "was": "Holland Private Dining Room", "now": null, "why": "a private dining room at Rice"},
+{"osm": "node/8398624575", "was": "The Hoot", "now": null, "why": "a student-run snack counter at Rice"}
 ]
