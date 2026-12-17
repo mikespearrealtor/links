@@ -413,31 +413,88 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
     return page
 
 
+def building_of(l: dict) -> str:
+    """Compass's address slug with any unit number taken out, so every unit
+    in one building shares it - the same grouping render-listings.py uses for
+    the homepage map and list. Two houses next door never share one."""
+    m = re.search(r"/homedetails/([^/]+)/", l.get("url") or "")
+    key = m.group(1) if m else (l.get("address") or "")
+    return re.sub(r"-(?:Unit|Apt|Ste|Suite|No)-[A-Za-z0-9]+(?=-)", "", key, flags=re.I)
+
+
 def others_block(l: dict, listings: list[dict]) -> str:
     """All of Mike's other current listings, for sale and for lease together,
     priciest first, as small tiles to their own pages. Nothing pending; no
-    section at all when there's nothing to show."""
+    section at all when there's nothing to show.
+
+    Listings in one building share a tile, the same as they share a row on
+    the homepage: a home for sale and for lease shows both prices, and
+    several units show the building once with each unit as a small link.
+    Otherwise four rentals in one building took four of the tiles."""
     pool = [o for o in listings if o is not l
             and (o.get("status") or "Active") in ("Active", "Coming Soon")
             and o.get("price") and o.get("address")]
     if not pool:
         return ""
     pool.sort(key=lambda o: -o["price"])
-    tiles = []
+    groups: dict = {}
     for o in pool:
-        bits = [o.get("area") or ""]
+        groups.setdefault(building_of(o), []).append(o)
+
+    def href(o: dict) -> str:
+        return f"/homes/{page_slug(o, listings)}/"
+
+    def price(o: dict) -> str:
+        return money(o["price"]) + ("/mo" if o.get("rental") else "")
+
+    def spec_bits(o: dict, with_area: bool = True) -> list[str]:
+        bits = [o.get("area") or ""] if with_area else []
         if o.get("beds"):
             bits.append(f"{num(o['beds'])} bd")
         if o.get("baths"):
             bits.append(f"{num(o['baths'])} ba")
         if o.get("sqft"):
             bits.append(f"{num(o['sqft'])} sq ft")
-        sp = " &middot; ".join(f"<span>{esc(b)}</span>" for b in bits if b)
+        return [b for b in bits if b]
+
+    def image(o: dict) -> str:
         shots = o.get("photos") or ([{"src": o["photo"]}] if o.get("photo") else [])
-        img = f'<img src="{esc(thumb_src(shots[0]))}" alt="" loading="lazy">' if shots else ""
-        price = money(o["price"]) + ("/mo" if o.get("rental") else "")
-        tiles.append(f'<a href="/homes/{page_slug(o, listings)}/">{img}<div class="tx"><div class="ad">{esc(o["address"])}</div>'
-                     f'<div class="pr">{price}</div><div class="sp">{sp}</div></div></a>')
+        return f'<img src="{esc(thumb_src(shots[0]))}" alt="" loading="lazy">' if shots else ""
+
+    def span_line(bits: list[str]) -> str:
+        return " &middot; ".join(f"<span>{esc(b)}</span>" for b in bits)
+
+    tiles = []
+    for group in groups.values():
+        o = group[0]
+        if len(group) == 1:
+            tiles.append(f'<a href="{href(o)}">{image(o)}<div class="tx"><div class="ad">{esc(o["address"])}</div>'
+                         f'<div class="pr">{price(o)}</div><div class="sp">{span_line(spec_bits(o))}</div></div></a>')
+            continue
+        homes = {x["address"] for x in group}
+        same_home = len({x["address"] for x in group}) == 1
+        if same_home:
+            # One home for sale and for lease: the sale leads.
+            lead = next((x for x in group if not x.get("rental")), o)
+            prices = " ".join(f'<a href="{href(x)}">{"or " if i else ""}{price(x)}</a>'
+                              for i, x in enumerate(sorted(group, key=lambda x: bool(x.get("rental")))))
+            tiles.append(f'<div class="og"><a class="im" href="{href(lead)}" tabindex="-1" aria-hidden="true">{image(lead)}</a>'
+                         f'<div class="tx"><a class="ad" href="{href(lead)}">{esc(o["address"])}</a>'
+                         f'<div class="pr">{prices}</div><div class="sp">{span_line(spec_bits(o))}</div></div></div>')
+            continue
+        street = o["address"].rsplit(", ", 1)[0]
+        lo, hi = min(x["price"] for x in group), max(x["price"] for x in group)
+        per = "/mo" if all(x.get("rental") for x in group) else ""
+        rng = money(lo) if lo == hi else f"{money(lo)}&ndash;{money(hi)[1:]}"
+        shared = [b for b in spec_bits(o, with_area=False)
+                  if all(b in spec_bits(x, with_area=False) for x in group)]
+        kind = "for lease" if per else "listed"
+        summary = [o.get("area") or "", f"{len(homes)} units {kind}"] + shared
+        units = "".join(f'<a href="{href(x)}">{esc(x["address"].rsplit(", ", 1)[-1])} <b>{price(x)}</b></a>'
+                        for x in group)
+        tiles.append(f'<div class="og">{image(o)}<div class="tx"><div class="ad">{esc(street)}</div>'
+                     f'<div class="pr">{rng}{per}</div><div class="sp">{span_line([b for b in summary if b])}</div>'
+                     f'<div class="un">{units}</div></div></div>')
     return ('\n  <section class="others" aria-label="Mike Spear’s other listings">\n'
             f'    <h2>Mike&rsquo;s other listings</h2>\n    <div class="ot">{"".join(tiles)}</div>\n  </section>\n')
 

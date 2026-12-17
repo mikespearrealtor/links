@@ -122,6 +122,14 @@ LIVE_RING = 8.4    # halo around a live listing, so it reads through a pile
 # about 9px across. Neighbouring discs overlap; the topmost wins, and live
 # listings are drawn above sales so a listing always wins its own pile.
 HIT_R = 9.0
+# Several units listed in one building are one marker, not a clump of dots:
+# they are one place on the map, and a reader looking at the city wants to
+# see "a building with four condos", not four homes that happen to touch.
+# The marker is a little bigger than a lone dot and carries the count.
+# Neighbouring houses are never bundled - each has its own address and its
+# own dot, packed beside the others instead (see spread()).
+BUNDLE_DOT = 6.4
+BUNDLE_TEXT = 7.0
 
 # Under the dots, homes that have neighbours also contribute a wide, faint,
 # blurred disc, which stack into a warm patch over Montrose, River Oaks and
@@ -404,6 +412,137 @@ def rank(listing: dict) -> tuple:
     return (-(listing.get("price") or 0), listing.get("address") or "")
 
 
+def grouped(listings: list[dict]) -> list[list[dict]]:
+    """Listings in rank order, gathered into one group per map marker.
+
+    A home listed for sale and for lease, or several units in one building,
+    share one marker on the map, and they share one row here too. Sorted by
+    price alone those listings landed wherever their prices fell - a $219,000
+    sale near the top, its $2,100 lease further down, four rentals in one
+    building filling the bottom of the list - so a few rentals took over
+    the list and a hover lit rows scattered down it. A group sits where its
+    highest-ranked listing would, and keeps rank order within itself.
+    """
+    groups: dict = {}
+    for listing in sorted(listings, key=rank):
+        key = building_key(geo_key(listing.get("url", ""))) or id(listing)
+        groups.setdefault(key, []).append(listing)
+    return list(groups.values())
+
+
+def price_range(prices: list[int], rental: bool) -> str:
+    """"$219,000", or "$1,190&ndash;2,300/mo" across a building's units."""
+    lo, hi = min(prices), max(prices)
+    text = money(lo) if lo == hi else f"{money(lo)}&ndash;{money(hi)[1:]}"
+    return text + ('<span class="per">/mo</span>' if rental else "")
+
+
+def unit_label(listing: dict) -> str:
+    """"Unit 42" out of "1901 Richmond Avenue, Unit 42"."""
+    address = listing.get("address") or ""
+    return address.rsplit(", ", 1)[-1] if ", " in address else address
+
+
+def street_label(listing: dict) -> str:
+    """"1901 Richmond Avenue" out of "1901 Richmond Avenue, Unit 42"."""
+    return (listing.get("address") or "").rsplit(", ", 1)[0]
+
+
+def page_href(listing: dict) -> str:
+    """Just the URL row_link() points at, for links inside a grouped row."""
+    return re.search(r'href="([^"]*)"', row_link(listing)).group(1)
+
+
+def link_attrs(listing: dict) -> str:
+    """row_link() less the href: the new-tab attributes a Compass link needs."""
+    rest = re.sub(r'href="[^"]*"\s*', "", row_link(listing))
+    return f" {rest}" if rest else ""
+
+
+def render_group(group: list[dict], off_map: set = frozenset()) -> list[str]:
+    """One row for every listing that shares a map marker.
+
+    A single listing is the ordinary row. A home for sale and for lease is
+    one row with both prices, each a link to its own page. Several units in
+    one building are one row for the building - the specs they share, the
+    price range, and each unit as a small link to its page - so a building
+    full of rentals takes one line of the list instead of four.
+    """
+    if len(group) == 1:
+        return render_row(group[0], 0, off_map)
+    first = group[0]
+    attr = home_attr(first, off_map, bundle=True)
+    homes = {geo_key(l.get("url", "")) for l in group}
+    sales = [l for l in group if not l.get("rental") and l.get("price")]
+    rents = [l for l in group if l.get("rental") and l.get("price")]
+    row_class = "row is-group" + ("" if any(is_active(l) for l in group) else " is-pending")
+
+    def price_links() -> str:
+        links = []
+        for kind, items, rental in (("sale", sales, False), ("lease", rents, True)):
+            if not items:
+                continue
+            text = price_range([l["price"] for l in items], rental)
+            css = "row-price" if not links else "row-alt"
+            lead = "" if not links else "or "
+            if len(homes) == 1:
+                links.append(f'<a class="{css}" href="{esc(page_href(items[0]))}"'
+                             f'{link_attrs(items[0])}>{lead}{text}</a>')
+            else:
+                links.append(f'<span class="{css}">{lead}{text}</span>')
+        return f'<span class="row-prices">{"".join(links)}</span>'
+
+    if len(homes) == 1:
+        # One home, two listings: the address leads to the sale.
+        lead = sales[0] if sales else first
+        new = '<span class="row-new">New</span>' if any(is_new(l) for l in group) else ""
+        text = [f'<a class="row-main" href="{esc(page_href(lead))}"{link_attrs(lead)}>'
+                f'{esc(first["address"])}{new}</a>',
+                f'<span class="row-sub">{meta_line(first)} &middot; for sale or lease</span>'
+                if sales and rents else f'<span class="row-sub">{meta_line(first)}</span>']
+        showing = next((open_house_line(l.get("openHouse", "")) for l in group
+                        if open_house_line(l.get("openHouse", ""))), None)
+        if showing:
+            text.append(f'<span class="oh-when">{showing}</span>')
+    else:
+        # Specs every unit shares go on the building's line; ones that differ
+        # are left to each unit's own page.
+        shared = [part for part in spec_parts(first)
+                  if all(part in spec_parts(l) for l in group)]
+        count = len(homes)
+        kind = ("for lease" if not sales else "for sale" if not rents
+                else "for sale and lease")
+        fresh = sum(1 for l in group if is_new(l))
+        summary = f"{count} units {kind}" + (f", {fresh} new" if fresh else "")
+        units = []
+        for l in group:
+            flag = ""
+            if not is_active(l):
+                flag = f' <span class="row-status">{esc(l["status"])}</span>'
+            elif is_new(l):
+                flag = '<span class="row-new">New</span>'
+            per = '<span class="per">/mo</span>' if l.get("rental") else ""
+            units.append(f'<a class="row-unit" href="{esc(page_href(l))}"{link_attrs(l)}>'
+                         f'{esc(unit_label(l))} <b>{money(l["price"]) if l.get("price") else "&mdash;"}{per}</b>'
+                         f'{flag}</a>')
+        area = esc(first["area"]) if first.get("area") else None
+        if area in shared:   # the neighbourhood first, as on every other row
+            shared.remove(area)
+            shared.insert(0, area)
+            shared.insert(1, summary)
+        else:
+            shared.insert(0, summary)
+        text = [f'<span class="row-main">{esc(street_label(first))}</span>',
+                f'<span class="row-sub">{" &middot; ".join(shared)}</span>',
+                f'<span class="row-units">{"".join(units)}</span>']
+    return [
+        f'{INDENT}<div class="{row_class}"{attr}>',
+        f'{INDENT}  <span class="row-text">{"".join(text)}</span>',
+        f"{INDENT}  {price_links()}",
+        f"{INDENT}</div>",
+    ]
+
+
 def row_link(listing: dict) -> str:
     """The listing's own page (tools/listing-pages.py) when it has one, opened
     in the same tab; Compass in a new tab otherwise."""
@@ -434,7 +573,7 @@ def render_row(listing: dict, number: int, off_map: set = frozenset()) -> list[s
         text.append(f'<span class="oh-when">{showing}</span>')
     row_class = "row" if is_active(listing) else "row is-pending"
     return [
-        f'{INDENT}<a class="{row_class}"{home_attr(listing, off_map)} {row_link(listing)}>',
+        f'{INDENT}<a class="{row_class}"{home_attr(listing, off_map, bundle=True)} {row_link(listing)}>',
         f'{INDENT}  <span class="row-text">{"".join(text)}</span>',
         f"{INDENT}  {price_cell(listing)}",
         f"{INDENT}</a>",
@@ -502,9 +641,9 @@ def render(listings: list[dict], chart: str = "",
     if chart:
         lines.append(chart)
 
-    for number, listing in enumerate(sorted(listings, key=rank), start=1):
+    for group in grouped(listings):
         lines.extend("  " + line for line in  # nest inside <section>
-                     render_row(listing, number, off_map))
+                     render_group(group, off_map))
 
     lines.append(f'{INDENT}  <p class="mls-note">{esc(ATTRIBUTION)}</p>')
     lines.append(f"{INDENT}</section>")
@@ -597,7 +736,18 @@ def geo_key(url: str) -> str | None:
     return match.group(1) if match else None
 
 
-def home_attr(record: dict, off_map: set = frozenset()) -> str:
+def building_key(key: str | None) -> str | None:
+    """The slug with any unit number taken out, so every unit in one building
+    shares it: 1901-Richmond-Ave-Unit-42-Houston-TX-77098 and Unit-38 both
+    become 1901-Richmond-Ave-Houston-TX-77098. Two townhomes next door have
+    different street numbers and so never share one."""
+    if not key:
+        return key
+    return re.sub(r"-(?:Unit|Apt|Ste|Suite|No)-[A-Za-z0-9]+(?=-)", "", key, flags=re.I)
+
+
+def home_attr(record: dict, off_map: set = frozenset(),
+              bundle: bool = False) -> str:
     """The attributes pairing a row with its dot, or with the legend instead.
 
     A record whose URL yields no slug has no dot to pair with, and emitting
@@ -610,36 +760,48 @@ def home_attr(record: dict, off_map: set = frozenset()) -> str:
     cover a gap in our own data.
     """
     key = geo_key(record.get("url", ""))
+    if bundle:
+        key = building_key(key)
     if not key:
         return ""
     return f' data-home="{esc(key)}"' + (" data-offmap" if key in off_map else "")
 
 
-def spread(points: list, gap: float) -> list:
-    """Nudge dots apart until no two centres are closer than `gap`.
+def spread(points: list, radii: list, damp: float = 1.0) -> list:
+    """Pack dots that would overlap into a tight clump around where they are.
 
     Listings for sale are few and each one is a row, so every dot has to be
-    findable on its own: two units in one building, or two houses side by side,
-    would otherwise sit almost exactly on top of each other and read as one.
-    Overlapping pairs are pushed apart along the line between them, half each,
-    until they just touch, so a pair lands side by side and a trio fans out
-    around where they really are. Coincident dots have no line between them,
-    so they split along a fixed angle per pair, which keeps the result the same
-    from one render to the next.
+    findable on its own: two houses side by side would otherwise sit almost
+    on top of each other and read as one. (Units in one building don't get
+    here - they are already a single bundled marker.)
+
+    Each pass pulls every dot a little way back toward its true spot, then
+    pushes any overlapping pair apart along the line between them until they
+    just touch. The pull is what keeps a group round: pushing alone shoves a
+    crowd outward in whatever direction it started, which strung four dots
+    into a straight chain. Coincident dots have no line between them, so they
+    split along a fixed angle per pair, which keeps the result the same from
+    one render to the next.
 
     Only the drawing moves. Zoomed in, the dots grow more slowly than the map,
-    so the page re-runs the same nudge at each zoom (spreadAt in index.html)
-    and the dots slide back toward their true spots while still never
-    overlapping. The two must push the same way or a zoom would jump.
+    so the page re-runs the same packing at each zoom (spreadAt in index.html)
+    with radii shrunk by `damp`, and the dots slide back toward their true
+    spots while still never overlapping. The two must agree or a zoom would
+    jump.
     """
-    pts = [[x, y, key] for x, y, key in points]
-    for _ in range(200):
-        moved = False
+    true = [(x, y) for x, y, _ in points]
+    pts = [[x, y] for x, y in true]
+    rad = [r / damp for r in radii]
+    for _ in range(SPREAD_PASSES):
+        for i, (tx, ty) in enumerate(true):
+            pts[i][0] += (tx - pts[i][0]) * SPREAD_PULL
+            pts[i][1] += (ty - pts[i][1]) * SPREAD_PULL
         for i in range(len(pts)):
             for j in range(i + 1, len(pts)):
+                gap = rad[i] + rad[j]
                 dx, dy = pts[j][0] - pts[i][0], pts[j][1] - pts[i][1]
                 dist = math.hypot(dx, dy)
-                if dist >= gap - 1e-6:
+                if dist >= gap:
                     continue
                 if dist < 1e-6:
                     angle = (i * 7 + j * 3) * 0.9
@@ -648,10 +810,11 @@ def spread(points: list, gap: float) -> list:
                 ux, uy = dx / dist, dy / dist
                 pts[i][0] -= ux * push; pts[i][1] -= uy * push
                 pts[j][0] += ux * push; pts[j][1] += uy * push
-                moved = True
-        if not moved:
-            break
-    return [tuple(p) for p in pts]
+    return [(x, y, key) for (x, y), (_, _, key) in zip(pts, points)]
+
+
+SPREAD_PASSES = 300
+SPREAD_PULL = 0.06
 
 
 def dense(points: list) -> list:
@@ -702,25 +865,37 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
 
     live_points, live_off = plot(listings, geo, LIVE_DOT, frame)
     # One home listed twice (for sale and for lease) is one dot, not two
-    # nudged side by side. Both rows share its key, so either one lights it.
-    live_points = list({point[2]: point for point in live_points}.values())
-    live_off = list({point[2]: point for point in live_off}.values())
-    # No two listing dots overlap: neighbours sit side by side instead. A
+    # nudged side by side, and every unit in one building is one bundled
+    # marker. All their rows share the building's key, so any one lights it
+    # and pointing at the marker lights them all. `units` counts distinct
+    # homes, so a sale-and-lease pair is still a plain dot.
+    units = {}
+    for point in live_points + live_off:
+        units.setdefault(building_key(point[2]), set()).add(point[2])
+    units = {key: len(homes) for key, homes in units.items()}
+    live_points = list({building_key(k): (x, y, building_key(k))
+                        for x, y, k in live_points}.values())
+    live_off = list({building_key(k): (x, y, building_key(k))
+                     for x, y, k in live_off}.values())
+
+    def dot_r(key: str) -> float:
+        return BUNDLE_DOT if units.get(key, 1) > 1 else LIVE_DOT
+    # No two listing dots overlap: neighbours pack in around each other. A
     # moved dot carries its true spot (data-tx/ty) so the page can slide it
     # back as a zoom makes room.
     true_spot = {}
     if not sales:
-        spread_points = spread(live_points, 2 * LIVE_DOT)
+        spread_points = spread(live_points, [dot_r(k) for _, _, k in live_points])
         true_spot = {i: (x, y) for i, ((x, y, _), (sx, sy, _))
                      in enumerate(zip(live_points, spread_points))
                      if math.hypot(sx - x, sy - y) > 0.05}
         live_points = spread_points
     # Listings that are no longer simply for sale get their own dot color, so
     # the map agrees with the row. Keyed by slug, the same as the pairing.
-    pending = {geo_key(listing.get("url", "")) for listing in listings
+    pending = {building_key(geo_key(listing.get("url", ""))) for listing in listings
                if not is_active(listing)} - {None, ""}
-    # A shared dot stays "for sale" colored while either listing is active.
-    pending -= {geo_key(listing.get("url", "")) for listing in listings
+    # A shared dot stays "for sale" colored while any of its listings is active.
+    pending -= {building_key(geo_key(listing.get("url", ""))) for listing in listings
                 if is_active(listing)}
     statuses = sorted({listing["status"].strip() for listing in listings
                        if not is_active(listing)})
@@ -744,7 +919,8 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
     # A screen reader gets the summary a sighted reader takes from the
     # picture, since the picture itself says nothing out loud.
     parts = [f"{count} {one if count == 1 else many}" for count, one, many in (
-        (len(live_points), "listing for sale", "listings for sale"),
+        (sum(units.get(k, 1) for _, _, k in live_points), "listing for sale",
+         "listings for sale"),
         (len(sold_points), "recent sale", "recent sales")) if count]
     described = " and ".join(parts)
 
@@ -843,13 +1019,23 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
     # leaves them hidden under prefers-reduced-motion.
     for x, y, key in live_points:
         pulse = "map-pulse is-pending" if key in pending else "map-pulse"
-        svg.append(f'  <circle class="{pulse}" cx="{x:.1f}" cy="{y:.1f}" r="{LIVE_DOT}"/>')
+        svg.append(f'  <circle class="{pulse}" cx="{x:.1f}" cy="{y:.1f}" r="{dot_r(key)}"/>')
     for index, (x, y, key) in enumerate(live_points):
         spot = true_spot.get(index)
         moved = (f' data-tx="{spot[0]:.1f}" data-ty="{spot[1]:.1f}" data-si="{index}"'
                  if spot else "")
-        svg.append(f'  <circle class="{live_class(key)}" data-home="{esc(key)}"{moved} '
-                   f'cx="{x:.1f}" cy="{y:.1f}" r="{LIVE_DOT}"/>')
+        bundle = " is-bundle" if units.get(key, 1) > 1 else ""
+        svg.append(f'  <circle class="{live_class(key)}{bundle}" data-home="{esc(key)}"{moved} '
+                   f'cx="{x:.1f}" cy="{y:.1f}" r="{dot_r(key)}"/>')
+    # The count rides on its marker. It is drawn after every dot so a
+    # neighbour never covers it, takes no pointer (the hit disc does that),
+    # and is hidden from screen readers, which get the rows instead.
+    for x, y, key in live_points:
+        if units.get(key, 1) > 1:
+            css = "map-count is-pending" if key in pending else "map-count"
+            svg.append(f'  <text class="{css}" data-home="{esc(key)}" x="{x:.1f}" '
+                       f'y="{y:.1f}" font-size="{BUNDLE_TEXT:g}" aria-hidden="true">'
+                       f'{units[key]}</text>')
 
     # The homes the frame left out but could still reach are drawn too, at their
     # true position beyond the viewBox - clipped away and invisible until a
@@ -865,7 +1051,7 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
                    f'data-offmap cx="{x:.1f}" cy="{y:.1f}" r="{SOLD_DOT}"/>')
     for x, y, key in live_reveal:
         svg.append(f'  <circle class="{live_class(key)} is-off" data-home="{esc(key)}" '
-                   f'data-offmap cx="{x:.1f}" cy="{y:.1f}" r="{LIVE_DOT}"/>')
+                   f'data-offmap cx="{x:.1f}" cy="{y:.1f}" r="{dot_r(key)}"/>')
 
     # The hit discs go last, over everything, so the drawing underneath never
     # decides what the pointer lands on. The script in index.html wires the
