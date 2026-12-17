@@ -1320,6 +1320,16 @@
     .row-unit .per { font-size: 10.5px; color: var(--sub); font-weight: 400; }
     .row-unit .row-new { margin-left: 6px; font-size: 11px; vertical-align: 1px; }
     .row-unit .row-status { font-size: 11px; }
+    /* One home for sale and for lease opens the sale from anywhere on the
+       row, as every other row does (the script handles the click). */
+    .row.is-home { cursor: pointer; }
+    @media (hover: hover) {
+      .row.is-home:hover .row-main::after { transform: scaleX(1); }
+    }
+    /* A building has no page of its own, so its name never underlines like
+       a link; lit, its unit links darken instead - they are where it goes. */
+    div.row.is-building.is-lit .row-main::after { transform: scaleX(0); }
+    .row.is-building.is-lit .row-unit { text-decoration-color: var(--hint); }
     @media (hover: hover) {
       .row-unit:hover,
       .row-prices a:hover { text-decoration: underline; text-decoration-color: var(--hint); text-underline-offset: 3px; }
@@ -1595,11 +1605,18 @@
       transform-box: fill-box;
       transform-origin: center;
       transition: fill-opacity 0.22s ease, fill 0.22s ease,
+                  stroke-opacity 0.22s ease,
                   transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .map.is-linking .map-sold:not(.is-lit),
     .map.is-linking .map-live:not(.is-lit) {
       fill-opacity: 0.12;
+    }
+    /* A pending dot is a ring - all stroke, no fill - so it fades by its
+       stroke, or it stayed at full strength while every other dot stepped
+       back. */
+    .map.is-linking .map-live.is-pending:not(.is-lit) {
+      stroke-opacity: 0.2;
     }
     .map-sold.is-lit {
       fill: var(--hint);
@@ -1608,6 +1625,12 @@
     }
     .map-live.is-lit {
       transform: scale(1.4);
+    }
+    /* A bundle is already bigger, so it grows by the same amount as a lone
+       dot rather than the same proportion - at 1.4x it ballooned. */
+    .map-live.is-bundle.is-lit,
+    .map-count.is-lit {
+      transform: scale(1.28);
     }
     /* While something is lit, the ambient layers get out of the way entirely.
        A highlight is a deliberate answer to a deliberate question, and a glow
@@ -1682,8 +1705,9 @@
                   fill-opacity 0.22s ease;
     }
     .map-count.is-pending { fill: var(--text); }
-    .map-count.is-lit { transform: scale(1.4); }
-    .map.is-linking .map-count:not(.is-lit) { fill-opacity: 0.25; }
+    /* Stepped back with its marker, the count goes entirely: a pale number
+       on a pale disc read as a different kind of thing from the dots. */
+    .map.is-linking .map-count:not(.is-lit) { fill-opacity: 0; }
     @media (prefers-reduced-motion: reduce) {
       .map-count { transition: none; }
     }
@@ -2028,11 +2052,11 @@
           <span class="row-text"><span class="row-main">4215 Sherman Street</span><span class="row-sub">Brady Place &middot; 3 bd &middot; 3.5 ba &middot; 2,000 sqft</span><span class="oh-when">Open Sunday, December 20 &middot; 2:00&ndash;4:00 PM</span></span>
           <span class="row-price">$469,000</span>
         </a>
-        <div class="row is-group" data-home="4040-San-Felipe-St-Houston-TX-77027">
+        <div class="row is-group is-home" data-home="4040-San-Felipe-St-Houston-TX-77027">
           <span class="row-text"><a class="row-main" href="/homes/4040-san-felipe-street-unit-119/">4040 San Felipe Street, Unit 119</a><span class="row-sub">River Oaks &middot; 2 bd &middot; 2.5 ba &middot; 1,380 sqft &middot; for sale or lease</span></span>
           <span class="row-prices"><a class="row-price" href="/homes/4040-san-felipe-street-unit-119/">$219,000</a><a class="row-alt" href="/homes/4040-san-felipe-street-unit-119-lease/">or $2,100<span class="per">/mo</span></a></span>
         </div>
-        <div class="row is-group" data-home="1901-Richmond-Ave-Houston-TX-77098">
+        <div class="row is-group is-building" data-home="1901-Richmond-Ave-Houston-TX-77098">
           <span class="row-text"><span class="row-main">1901 Richmond Avenue</span><span class="row-sub">Richmond Place &middot; 4 units for lease, 3 new &middot; 1 ba &middot; 400 sqft</span><span class="row-units"><a class="row-unit" href="/homes/1901-richmond-avenue-unit-42/">Unit 42 <b>$2,300<span class="per">/mo</span></b><span class="row-new">New</span></a><a class="row-unit" href="/homes/1901-richmond-avenue-unit-38/">Unit 38 <b>$2,000<span class="per">/mo</span></b><span class="row-new">New</span></a><a class="row-unit" href="/homes/1901-richmond-avenue-unit-44/">Unit 44 <b>$1,300<span class="per">/mo</span></b></a><a class="row-unit" href="/homes/1901-richmond-avenue-unit-41/">Unit 41 <b>$1,190<span class="per">/mo</span></b><span class="row-new">New</span></a></span></span>
           <span class="row-prices"><span class="row-price">$1,190&ndash;2,300<span class="per">/mo</span></span></span>
         </div>
@@ -3020,6 +3044,16 @@
             var lead = pair.rows[0].href ? pair.rows[0]
               : pair.rows[0].querySelector('a.row-main');
             openOnClick(pair, lead && lead.href);
+            // A home for sale and lease is a <div> holding two links; a click
+            // anywhere else on it opens the sale, like a whole-row link.
+            pair.rows.forEach(function (row) {
+              if (!row.classList.contains('is-home')) return;
+              row.addEventListener('click', function (e) {
+                if (e.target.closest('a')) return;
+                var main = row.querySelector('a.row-main');
+                if (main) main.click();
+              });
+            });
           });
         });
     })();

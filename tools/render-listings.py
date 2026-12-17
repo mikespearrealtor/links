@@ -475,7 +475,10 @@ def render_group(group: list[dict], off_map: set = frozenset()) -> list[str]:
     homes = {geo_key(l.get("url", "")) for l in group}
     sales = [l for l in group if not l.get("rental") and l.get("price")]
     rents = [l for l in group if l.get("rental") and l.get("price")]
-    row_class = "row is-group" + ("" if any(is_active(l) for l in group) else " is-pending")
+    # is-home: one home, two listings - the row opens the sale, like any row.
+    # is-building: several units - only the unit links go anywhere.
+    row_class = ("row is-group " + ("is-home" if len(homes) == 1 else "is-building")
+                 + ("" if any(is_active(l) for l in group) else " is-pending"))
 
     def price_links() -> str:
         links = []
