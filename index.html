@@ -717,6 +717,12 @@
       transform: scaleX(0);
       transform-origin: left;
       transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      /* Kept on its own layer for good. While it animates the line is
+         composited and draws one device pixel tall; when the animation
+         ended, Chrome painted it back into the page, and on a screen scaled
+         to 110% a 1px line at a fractional position filled two device
+         rows - so some underlines thickened as they finished. */
+      will-change: transform;
     }
 
     @media (hover: hover) {
