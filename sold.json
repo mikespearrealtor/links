@@ -1,5 +1,14 @@
 [
   {
+    "address": "1223 West Drew Street",
+    "area": "Montrose",
+    "beds": 5,
+    "baths": 4,
+    "listPrice": 1625000,
+    "updated": "2026-12-18",
+    "url": "https://www.compass.com/homedetails/1223-W-Drew-St-Houston-TX-77006/A9LJC_pid/"
+  },
+  {
     "address": "1601 South Shepherd Drive, Unit 123",
     "area": "River Oaks Gardens Condominiums",
     "beds": 2,
@@ -151,14 +160,5 @@
     "listPrice": 405000,
     "updated": "2026-04-21",
     "url": "https://www.compass.com/homedetails/13818-Mill-Garden-Ct-Houston-TX-77059/A11CK_pid/"
-  },
-  {
-    "address": "2217 West Main Street",
-    "area": "Upper Kirby",
-    "beds": 4,
-    "baths": 4.5,
-    "listPrice": 1587000,
-    "updated": "2026-04-06",
-    "url": "https://www.compass.com/homedetails/2217-W-Main-St-Houston-TX-77098/AFF25_pid/"
   }
 ]
