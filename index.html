@@ -62,8 +62,19 @@
     }
     (function () {
       var t;
+      // A light/dark choice made on files.mikespear.com arrives as ?theme=...;
+      // save it here (storage is per-domain) and tidy the address bar.
+      var p = (location.search.match(/[?&]theme=(light|dark)/) || [])[1];
+      if (p) {
+        try { localStorage.setItem('theme', p); } catch (e) {}
+        try {
+          var q = location.search.replace(/([?&])theme=(light|dark)&?/, '$1').replace(/[?&]$/, '');
+          history.replaceState(history.state, '', location.pathname + q + location.hash);
+        } catch (e) {}
+      }
       // Storage can throw (e.g. Safari with all cookies blocked); fall back to the system theme.
       try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (p && !t) t = p;
       if (t !== 'light' && t !== 'dark') {
         t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       }
@@ -2188,7 +2199,7 @@
       <section class="group">
         <h2 class="label">Documents</h2>
         <div class="tiles">
-          <a class="tile ctile tile-wide" href="https://files.mikespear.com/docs">
+          <a class="tile ctile tile-wide" href="https://files.mikespear.com/docs" data-carry-theme>
             <span class="tile-main"><svg class="tile-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h6"/></svg>Forms &amp; disclosures</span>
             <span class="tile-sub">Wire fraud notice, brokerage info</span>
             <svg class="arr" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
@@ -2237,7 +2248,20 @@
       document.documentElement.setAttribute('data-theme', next);
       try { localStorage.setItem('theme', next); } catch (e) {}
       setThemeColor(next);
+      carryTheme();
     });
+
+    // Links to files.mikespear.com pass along a saved light/dark choice.
+    function carryTheme() {
+      var t;
+      try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') return;
+      var links = document.querySelectorAll('a[data-carry-theme]');
+      for (var i = 0; i < links.length; i++) {
+        links[i].href = links[i].href.split('?')[0] + '?theme=' + t;
+      }
+    }
+    carryTheme();
 
     (function () {
       var toggle = document.getElementById('taglineToggle');

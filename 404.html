@@ -19,8 +19,19 @@
     }
     (function () {
       var t;
+      // A light/dark choice made on files.mikespear.com arrives as ?theme=...;
+      // save it here (storage is per-domain) and tidy the address bar.
+      var p = (location.search.match(/[?&]theme=(light|dark)/) || [])[1];
+      if (p) {
+        try { localStorage.setItem('theme', p); } catch (e) {}
+        try {
+          var q = location.search.replace(/([?&])theme=(light|dark)&?/, '$1').replace(/[?&]$/, '');
+          history.replaceState(history.state, '', location.pathname + q + location.hash);
+        } catch (e) {}
+      }
       // Storage can throw (e.g. Safari with all cookies blocked); fall back to the system theme.
       try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (p && !t) t = p;
       if (t !== 'light' && t !== 'dark') {
         t = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
       }
@@ -306,7 +317,7 @@
         <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>
       </a>
 
-      <a class="btn" href="https://files.mikespear.com/docs">
+      <a class="btn" href="https://files.mikespear.com/docs" data-carry-theme>
         <span class="icon">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v5h5"/><path d="M6 3h8l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M9 13h6M9 17h6"/></svg>
         </span>
@@ -326,7 +337,20 @@
       document.documentElement.setAttribute('data-theme', next);
       try { localStorage.setItem('theme', next); } catch (e) {}
       setThemeColor(next);
+      carryTheme();
     });
+
+    // Links to files.mikespear.com pass along a saved light/dark choice.
+    function carryTheme() {
+      var t;
+      try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') return;
+      var links = document.querySelectorAll('a[data-carry-theme]');
+      for (var i = 0; i < links.length; i++) {
+        links[i].href = links[i].href.split('?')[0] + '?theme=' + t;
+      }
+    }
+    carryTheme();
   </script>
 
 </body>
