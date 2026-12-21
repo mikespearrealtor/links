@@ -162,7 +162,14 @@ DRAWN_BY = hashlib.sha1(b"".join(
               ROOT / "tools" / "font-widths.json",
               *sorted((ROOT / "map-icons").glob("*.svg")))
 )).hexdigest()[:12]
-STAMP = f"<!-- listing-map {DRAWN_BY} -->"
+
+
+def stamp_of(lat: float, lon: float) -> str:
+    """The first line of a saved map: what drew it and the point it is centred
+    on (to about a metre), so a home whose location is corrected is redrawn."""
+    return f"<!-- listing-map {DRAWN_BY} {lat:.5f},{lon:.5f} -->"
+
+
 # Trails and greenways: being a walk from one is a big draw in Houston, but a
 # greenway is dozens of OpenStreetMap paths (often one per bank), so they are
 # found by the phrases their names contain, then joined and drawn as one line.
@@ -1929,13 +1936,15 @@ def main() -> None:
         if args.only and slug != args.only:
             continue
         out = OUT_DIR / f"{slug}.html"
-        if out.exists() and not args.rebuild and STAMP in out.read_text(encoding="utf-8")[:200]:
-            continue  # drawn by this very code already
         ll = geo.get(geo_key(l.get("url", "")) or "")
         if not ll:
-            log(f"{slug}: no coordinates in geo.json yet; page goes without a map")
+            log(f"{slug}: no coordinates in geo.json yet; "
+                + ("keeping the saved map" if out.exists() else "page goes without a map"))
             continue
         lon, lat = ll
+        stamp = stamp_of(lat, lon)
+        if out.exists() and not args.rebuild and stamp in out.read_text(encoding="utf-8")[:200]:
+            continue  # drawn by this very code, for this very spot, already
         try:
             html, nw, nt, nf = build(l, lat, lon, args.cache)
         except Exception as e:  # one listing's map must not cost the others theirs
@@ -1943,7 +1952,7 @@ def main() -> None:
             log(f"{slug}: map failed ({e}); page goes without a map until the next run")
             continue
         # a failed redraw (above) leaves the old map up, to be tried again next run
-        out.write_text(STAMP + "\n" + html, encoding="utf-8", newline="\n")
+        out.write_text(stamp + "\n" + html, encoding="utf-8", newline="\n")
         log(f"{slug}: map drawn, {nw} places on the computer map ({nf} food & drink), {nt} on the phone map, {len(html) // 1024} KB")
     if not args.only:
         for f in OUT_DIR.glob("*.html"):

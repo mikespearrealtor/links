@@ -568,6 +568,14 @@
       for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', next === 'light' ? '#ffffff' : '#0a0a0a');
     });
 
+    // While a pop-up or the photo viewer is open, everything behind it is out
+    // of reach of the Tab key and screen readers, as on the home page.
+    function holdPage(dialog, on) {
+      [].forEach.call(document.body.children, function (el) {
+        if (el !== dialog && el.tagName !== 'SCRIPT') el.inert = on;
+      });
+    }
+
     // Text Mike and the phone number on a computer: show the QR to scan with
     // a phone (as on the home page). Phones and tablets follow the sms: and
     // tel: links as normal.
@@ -578,7 +586,7 @@
       var title = document.getElementById('qrTitle');
       var desktop = matchMedia('(hover: hover) and (pointer: fine)');
       var timer;
-      function close() { overlay.classList.remove('open'); if (btn) btn.focus({ preventScroll: true }); }
+      function close() { overlay.classList.remove('open'); holdPage(overlay, false); if (btn) btn.focus({ preventScroll: true }); }
       function bind(selector, mode, heading) {
         document.querySelectorAll(selector).forEach(function (b) { b.addEventListener('click', function (e) {
           if (!desktop.matches) return;
@@ -588,6 +596,7 @@
           overlay.querySelectorAll('[data-qr]').forEach(function (q) { q.style.display = q.dataset.qr === mode ? '' : 'none'; });
           copy.textContent = 'or copy the number';
           overlay.classList.add('open');
+          holdPage(overlay, true);
           document.getElementById('qrClose').focus();
         }); });
       }
@@ -618,12 +627,13 @@
       var desktop = matchMedia('(hover: hover) and (pointer: fine)');
       var trigger = null, timer;
       function reset() { clearTimeout(timer); copyBtn.classList.remove('copied'); label.textContent = 'Copy'; }
-      function close() { overlay.classList.remove('open'); if (trigger) trigger.focus({ preventScroll: true }); }
+      function close() { overlay.classList.remove('open'); holdPage(overlay, false); if (trigger) trigger.focus({ preventScroll: true }); }
       document.querySelectorAll('.mail-link').forEach(function (a) { a.addEventListener('click', function () {
         if (!desktop.matches) return;
         trigger = a;
         reset();
         overlay.classList.add('open');
+        holdPage(overlay, true);
         copyBtn.focus();
       }); });
       document.getElementById('mailClose').addEventListener('click', close);
@@ -742,6 +752,7 @@
         clearTimeout(fade);
         void pv.offsetWidth; // lay out the hidden state first so the fade runs
         pv.classList.add('show');
+        holdPage(pv, true);
         document.documentElement.style.overflow = 'hidden';
         go(i, false);
         pv.querySelector('.pv-x').focus({ preventScroll: true });
@@ -751,6 +762,7 @@
       function shut(fromHistory) {
         if (pv.hidden || !pv.classList.contains('show')) return;
         pv.classList.remove('show');
+        holdPage(pv, false);
         fade = setTimeout(function () { pv.hidden = true; }, 300);
         document.documentElement.style.overflow = '';
         if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });

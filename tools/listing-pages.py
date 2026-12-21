@@ -391,6 +391,11 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
         # map (~30 KB) is left out of the page.
         map_html = re.sub(r'<svg class="lm-tall".*?</svg>', "", map_html, flags=re.S)
         map_html = compact_paths(map_html)
+        # A sale and a lease of one home share a saved map, and a relisted home
+        # keeps its old one, so the house marker's link is set here, per page.
+        link = esc(l["url"]) if l.get("url") else None
+        if link:
+            map_html = re.sub(r'(<a class="lm-home" href=")[^"]*', lambda m: m.group(1) + link, map_html)
         map_block = f'\n  <section class="hood">\n{map_html}  </section>\n'
 
     page = TEMPLATE
