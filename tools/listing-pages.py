@@ -47,6 +47,14 @@ def home_qr(mode: str, label: str) -> str:
             f'shape-rendering="crispEdges" role="img" aria-label="{label}"><path d="{m.group(2)}" fill="#111"/></svg>')
 
 
+def later_img(src: str, alt: str) -> str:
+    """A small photo that waits for the hero, so they don't compete for a slow
+    connection; the template's script fills in src. Plain image without JS."""
+    src, alt = html.escape(src, quote=True), html.escape(alt, quote=True)
+    return (f'<noscript><img src="{src}" alt="{alt}" loading="lazy"></noscript>'
+            f'<img data-src="{src}" alt="{alt}" loading="lazy">')
+
+
 TEXT_QR = home_qr("text", "QR code to send a text")
 CALL_QR = home_qr("call", "QR code to call 713-204-7653")
 
@@ -335,7 +343,7 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
     if rest:
         # Each opens the photo viewer at its own place; the Compass link is
         # the fallback when scripts are off.
-        cells = "".join(f'<a class="ph{" x" if i >= shown else ""}" href="{esc(url)}" target="_blank" rel="noopener" data-i="{i + 1}"><img src="{esc(thumb_src(p))}" alt="{esc(short_alt(p.get("alt"), address, i + 1))}" loading="lazy"></a>' for i, p in enumerate(rest))
+        cells = "".join(f'<a class="ph{" x" if i >= shown else ""}" href="{esc(url)}" target="_blank" rel="noopener" data-i="{i + 1}">{later_img(thumb_src(p), short_alt(p.get("alt"), address, i + 1))}</a>' for i, p in enumerate(rest))
         total_all = l.get("photoCount") or len(photos)
         if total_all > 1 + len(rest):
             cells += (f'<a class="more x" href="{esc(url)}" target="_blank" rel="noopener"><span class="big">All {total_all} photos</span>'
@@ -360,7 +368,7 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
     strip = ""
     n = len(row) + (1 if end else 0)
     if n:
-        cells = "".join(f'<a class="ph" href="{esc(url)}" target="_blank" rel="noopener" data-i="{i + 1}"><img src="{esc(thumb_src(p))}" alt="{esc(short_alt(p.get("alt"), address, i + 1))}" loading="lazy"></a>' for i, p in enumerate(row))
+        cells = "".join(f'<a class="ph" href="{esc(url)}" target="_blank" rel="noopener" data-i="{i + 1}">{later_img(thumb_src(p), short_alt(p.get("alt"), address, i + 1))}</a>' for i, p in enumerate(row))
         # Four or more fill the width; one to three would come out huge, so
         # they keep the size of a six-across row and sit centred.
         few = " few" if n < 4 else ""
@@ -481,7 +489,7 @@ def others_block(l: dict, listings: list[dict]) -> str:
 
     def image(o: dict) -> str:
         shots = o.get("photos") or ([{"src": o["photo"]}] if o.get("photo") else [])
-        return f'<img src="{esc(thumb_src(shots[0]))}" alt="" loading="lazy">' if shots else ""
+        return later_img(thumb_src(shots[0]), "") if shots else ""
 
     def span_line(bits: list[str]) -> str:
         return " &middot; ".join(f"<span>{esc(b)}</span>" for b in bits)
