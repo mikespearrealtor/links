@@ -22,6 +22,7 @@ Usage:
 """
 
 import datetime
+import hashlib
 import html
 import json
 import pathlib
@@ -266,6 +267,23 @@ def compact_path(d: str) -> str:
 
 def compact_paths(html: str) -> str:
     return _PATH_D.sub(lambda m: m.group(1) + compact_path(m.group(2)) + m.group(3), html)
+
+
+# The gray building outlines are over half the page's download, and they sat
+# in front of the hero photo in the queue. They go in a file beside the page
+# that the template's script loads once the hero is in.
+_BUILDINGS = re.compile(r'(<path fill="#EEEEEE" stroke="#DADADA"[^>]*?) d="([^"]+)"')
+
+
+def split_buildings(page: str, slug: str) -> tuple[str, str | None]:
+    """The page without its building outlines, and the outlines. The hash in
+    the address keeps a cached file from being drawn on a newer map."""
+    m = _BUILDINGS.search(page)
+    if not m:
+        return page, None
+    tag = hashlib.sha256(m.group(2).encode()).hexdigest()[:8]
+    ref = f'{m.group(1)} data-buildings="/homes/{slug}/buildings.txt?v={tag}"'
+    return page[:m.start()] + ref + page[m.end():], m.group(2)
 
 
 def site_path(src: str) -> str:
@@ -569,8 +587,14 @@ def main() -> None:
         # The map is of the home, so a sale and a lease share one.
         mp = MAPS / f"{slug_of(l['address'])}.html"
         page = render(l, slug, mp.read_text(encoding="utf-8") if mp.exists() else None, others_block(l, listings))
+        page, buildings = split_buildings(page, slug)
         out = PAGES / slug / "index.html"
         out.parent.mkdir(exist_ok=True)
+        side = out.parent / "buildings.txt"
+        if buildings is None:
+            side.unlink(missing_ok=True)
+        elif not side.exists() or side.read_text(encoding="utf-8") != buildings:
+            side.write_text(buildings, encoding="utf-8", newline="\n")
         old = out.read_text(encoding="utf-8") if out.exists() else None
         if page != old:
             out.write_text(page, encoding="utf-8", newline="\n")

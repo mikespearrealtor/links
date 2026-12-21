@@ -569,6 +569,14 @@
           img.src = img.dataset.src;
           img.removeAttribute('data-src');
         });
+        // The map's building outlines, over half the page's weight, wait too.
+        document.querySelectorAll('path[data-buildings]').forEach(function (path) {
+          var src = path.dataset.buildings;
+          path.removeAttribute('data-buildings');
+          fetch(src).then(function (r) { return r.ok ? r.text() : ''; }).then(function (d) {
+            if (d) path.setAttribute('d', d);
+          }).catch(function () {});
+        });
       }
       if (!hero || hero.complete) return go();
       hero.addEventListener('load', go);
