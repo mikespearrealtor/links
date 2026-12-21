@@ -19,18 +19,33 @@
     // Same light/dark setting as the home page: the visitor's choice there,
     // else their device's. ?theme=light|dark overrides it for previews.
     (function () {
-      var t = (location.search.match(/[?&]theme=(light|dark)/) || [])[1];
-      try { if (!t) t = localStorage.getItem('theme'); } catch (e) {}
-      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', t);
-      var metas = document.querySelectorAll('meta[name="theme-color"]');
-      for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', t === 'light' ? '#ffffff' : '#0a0a0a');
+      function setTheme() {
+        var t = (location.search.match(/[?&]theme=(light|dark)/) || [])[1];
+        try { if (!t) t = localStorage.getItem('theme'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', t === 'light' ? '#ffffff' : '#0a0a0a');
+      }
+      setTheme();
       // Entrance animation, like the home page: once per page per browsing
       // session, so coming back to a listing renders instantly.
       var k = 'introSeen:' + location.pathname;
       try {
         if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); document.documentElement.setAttribute('data-anim', ''); }
       } catch (e) { document.documentElement.setAttribute('data-anim', ''); }
+      // Loaded ahead of the click (the speculation rules below): hold the
+      // entrance until the page is really shown, then catch up on a theme
+      // switched meanwhile. What a hidden page saves for the session is lost,
+      // so save it again.
+      if (document.prerendering) {
+        document.documentElement.setAttribute('data-hold', '');
+        document.addEventListener('prerenderingchange', function () {
+          setTheme();
+          try { sessionStorage.setItem(k, '1'); } catch (e) {}
+          document.documentElement.removeAttribute('data-hold');
+        }, { once: true });
+      }
     })();
   </script>
   <style>
@@ -248,6 +263,7 @@
       [data-anim] .strip { animation-delay: .66s; }
       [data-anim] .intro .gl > :nth-child(1) { animation-delay: .44s; }
       [data-anim] .intro .gl > :nth-child(2) { animation-delay: .52s; }
+      [data-hold] * { animation-play-state: paused !important; }
       @keyframes hero-in { from { opacity: 0; } to { opacity: 1; } }
       @keyframes hero-settle { from { transform: scale(1.045); } to { transform: scale(1); } }
       @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -972,5 +988,7 @@
       addEventListener('load', draw);
     })();
   </script>
+  <!-- Chrome and Edge load a listing while its link is hovered or pressed, so it opens sooner. Others ignore this. -->
+  <script type="speculationrules">{"prerender": [{"where": {"href_matches": "/homes/*"}, "eagerness": "moderate"}]}</script>
 </body>
 </html>

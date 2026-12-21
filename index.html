@@ -3169,6 +3169,8 @@
       if (new Date() > new Date(el.dataset.end)) el.remove();
     });
   </script>
+  <!-- Chrome and Edge load a listing while its link is hovered or pressed, so it opens sooner. Others ignore this. -->
+  <script type="speculationrules">{"prerender": [{"where": {"href_matches": "/homes/*"}, "eagerness": "moderate"}]}</script>
 
 </body>
 </html>
