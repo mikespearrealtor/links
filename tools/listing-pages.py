@@ -21,6 +21,7 @@ Usage:
     python tools/listing-pages.py
 """
 
+import datetime
 import html
 import json
 import pathlib
@@ -49,10 +50,16 @@ def home_qr(mode: str, label: str) -> str:
 TEXT_QR = home_qr("text", "QR code to send a text")
 CALL_QR = home_qr("call", "QR code to call 713-204-7653")
 
-TWO_WORD_CITIES = {"League City", "Sugar Land", "Missouri City", "Jersey Village", "Bunker Hill", "Hedwig Village",
-                   "Hunters Creek", "Piney Point", "Spring Valley", "Bellaire West", "Pearland West", "Webster City",
-                   "Deer Park", "La Porte", "Galena Park", "South Houston", "West University", "Mont Belvieu",
-                   "Clear Lake", "Seabrook City", "Texas City", "Fort Bend"}
+# Cities of more than one word; any other is taken to be the one word before TX.
+LONG_CITIES = {"League City", "Sugar Land", "Missouri City", "Jersey Village", "Bunker Hill", "Hedwig Village",
+               "Hunters Creek", "Piney Point", "Spring Valley", "Bellaire West", "Pearland West", "Webster City",
+               "Deer Park", "La Porte", "Galena Park", "South Houston", "West University", "Mont Belvieu",
+               "Clear Lake", "Seabrook City", "Texas City", "Fort Bend",
+               "West University Place", "The Woodlands", "Bunker Hill Village", "Hunters Creek Village",
+               "Piney Point Village", "Spring Valley Village", "Southside Place", "Hilshire Village",
+               "Clear Lake Shores", "Clear Lake City", "Taylor Lake Village", "Nassau Bay", "El Lago",
+               "Jacinto City", "Meadows Place", "Iowa Colony", "La Marque", "Santa Fe", "San Leon",
+               "New Caney", "Oak Ridge North", "Brookside Village"}
 OUTSIDE = {"Pool", "Corner Lot", "Alley Access", "Outdoor Kitchen", "Balcony", "Roof Deck", "Rooftop Deck",
            "Deck", "Patio", "Porch", "Private Yard", "Generator", "Gated"}
 
@@ -68,8 +75,10 @@ def place_of(url: str) -> tuple[str, str]:
     i = len(parts) - 1 - parts[::-1].index("TX")
     zip_ = parts[i + 1] if i + 1 < len(parts) else ""
     city = parts[i - 1] if i >= 1 else "Houston"
-    if i >= 2 and f"{parts[i - 2]} {parts[i - 1]}" in TWO_WORD_CITIES:
-        city = f"{parts[i - 2]} {parts[i - 1]}"
+    for n in (3, 2):   # the longest name that fits
+        name = " ".join(parts[i - n:i]) if i >= n else ""
+        if name in LONG_CITIES:
+            return name, zip_
     return city, zip_
 
 
@@ -251,14 +260,20 @@ def compact_paths(html: str) -> str:
     return _PATH_D.sub(lambda m: m.group(1) + compact_path(m.group(2)) + m.group(3), html)
 
 
+def site_path(src: str) -> str:
+    """A photo's address on the page. Ours are root-relative; one that could
+    not be downloaded yet is still a full Compass URL, and stays as it is."""
+    return src if "://" in src else "/" + src.lstrip("/")
+
+
 def photo_src(p: dict) -> str:
-    return "/" + p["src"].lstrip("/")
+    return site_path(p["src"])
 
 
 def thumb_src(p: dict) -> str:
     """The scraper's small copy where there is one: a 2048px photo shown
     at ~100px comes out jagged, and costs 20x the bytes."""
-    return "/" + (p.get("thumb") or p["src"]).lstrip("/")
+    return site_path(p.get("thumb") or p["src"])
 
 
 def hero_srcset(p: dict) -> str:
@@ -362,7 +377,9 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
     area = ", ".join(x for x in (l.get("area"), f"{city} {zip_}".strip()) if x)
     plain_spec = " · ".join(re.sub(r"</?b>", "", s) for s in spec)
     canonical = f"{SITE}/homes/{slug}/"
-    og_image = SITE + photo_src(photos[0]) if photos else l.get("photo", "")
+    og_image = photo_src(photos[0]) if photos else l.get("photo", "")
+    if og_image.startswith("/"):
+        og_image = SITE + og_image
     # Every mirrored photo, for the viewer (the grid shows only some).
     gallery = [{"src": photo_src(p), "alt": short_alt(p.get("alt"), address, i)} for i, p in enumerate(photos)]
     if not gallery and l.get("photo"):
@@ -499,14 +516,18 @@ def others_block(l: dict, listings: list[dict]) -> str:
             f'    <h2>Mike&rsquo;s other listings</h2>\n    <div class="ot">{"".join(tiles)}</div>\n  </section>\n')
 
 
-def update_sitemap(slugs: list[str]) -> None:
+def update_sitemap(slugs: list[str], changed: set[str]) -> None:
+    """List every page, dated the day it last changed: today for the ones
+    this run wrote, the date already there for the rest."""
     path = ROOT / "sitemap.xml"
     s = path.read_text(encoding="utf-8")
+    today = datetime.date.today().isoformat()
+    dates = dict(re.findall(r"<loc>https://links\.mikespear\.com/homes/([^/<]+)/</loc>\s*<lastmod>([^<]+)</lastmod>", s))
     s = re.sub(r"\s*<url>\s*<loc>https://links\.mikespear\.com/homes/[^<]*</loc>.*?</url>", "", s, flags=re.S)
-    lastmod = re.search(r"<lastmod>([^<]+)</lastmod>", s)
     entries = "".join(
-        f"\n  <url>\n    <loc>{SITE}/homes/{slug}/</loc>\n" + (f"    <lastmod>{lastmod.group(1)}</lastmod>\n" if lastmod else "")
-        + "    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>" for slug in slugs)
+        f"\n  <url>\n    <loc>{SITE}/homes/{slug}/</loc>\n"
+        f"    <lastmod>{today if slug in changed else dates.get(slug, today)}</lastmod>\n"
+        "    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>" for slug in slugs)
     s = s.replace("\n</urlset>", entries + "\n</urlset>")
     path.write_text(s, encoding="utf-8", newline="\n")
 
@@ -519,7 +540,7 @@ def main() -> None:
     cpath = ROOT / "corrections.json"
     corrections = json.loads(cpath.read_text(encoding="utf-8")) if cpath.exists() else {}
     PAGES.mkdir(exist_ok=True)
-    keep = []
+    keep, changed = [], set()
     for l in listings:
         m = re.search(r"/homedetails/([^/]+)/", l.get("url") or "")
         fix = corrections.get(m.group(1) if m else "")
@@ -540,6 +561,7 @@ def main() -> None:
         old = out.read_text(encoding="utf-8") if out.exists() else None
         if page != old:
             out.write_text(page, encoding="utf-8", newline="\n")
+            changed.add(slug)
             print(f"{slug}: page {'written' if old is None else 'updated'}" + ("" if mp.exists() else " (no map yet)"))
         keep.append(slug)
     for d in PAGES.iterdir():
@@ -548,7 +570,7 @@ def main() -> None:
                 f.unlink()
             d.rmdir()
             print(f"{d.name}: listing gone, page removed")
-    update_sitemap(keep)
+    update_sitemap(keep, changed)
     print(f"{len(keep)} listing page(s)")
 
 

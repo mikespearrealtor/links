@@ -36,6 +36,13 @@ concurrency:
   group: scrape-listings
   cancel-in-progress: false
 
+# Naming bash turns on pipefail, which GitHub's unnamed default leaves off.
+# Without it `python scrape.py | tee log` reports tee's success, so a failed
+# scrape turned green, cancelled the day's retries and emailed nobody.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # Holds Compass to a single fetch on a normal day. Without this, three
   # schedules would mean three scrapes; with it, the second and third exit in
@@ -228,10 +235,12 @@ jobs:
             echo
             echo '```'
             cat scrape.log 2>/dev/null || echo "(scraper produced no output)"
-            cat geocode.log 2>/dev/null
-            cat map.log 2>/dev/null
-            cat pages.log 2>/dev/null
-            cat render.log 2>/dev/null
+            # A failed run never reaches the later steps, so their logs may
+            # not exist; that must not cut this summary short.
+            cat geocode.log 2>/dev/null || true
+            cat map.log 2>/dev/null || true
+            cat pages.log 2>/dev/null || true
+            cat render.log 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 

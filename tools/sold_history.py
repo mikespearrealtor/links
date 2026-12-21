@@ -18,6 +18,7 @@ everything here is markup. Kept apart from render-listings.py so that file
 still reads as "the page from the scraped data", and this as the one layer
 that is not scraped.
 """
+import hashlib
 import json
 import math
 import pathlib
@@ -50,25 +51,43 @@ def absorb(path: pathlib.Path, history: list, sales: list, geo: dict,
     once enough newer ones close. Folding each one into the history the first
     time it is seen keeps its dot for good. The scrape carries no closing date,
     so the year is the year it was first seen - normally the year it closed.
-    A point within ~30 m of one already there is the same home (the two lists
-    were geocoded separately and differ by a few metres), and is skipped.
+
+    Which sales are already in is kept by address, in the file's "seen" list
+    (short hashes: the file holds no addresses on purpose). Distance alone
+    can't tell: the house next door, or another unit in the building, can be
+    as close as the few metres two geocoders disagree by. Distance only
+    settles the first run, before there is a list, when a sale within ~30 m
+    of a point from the last couple of years is taken to be that point.
     """
+    if not history:
+        return history
+    text = path.read_text(encoding="utf-8")
+    before = json.loads(text).get("seen")
+    seen = list(before or [])
+    unclaimed = [h for h in history if h[2] >= year - 2] if before is None else []
     added = []
     for sale in sales:
-        point = geo.get(geo_key(sale.get("url", "")) or "")
+        key = geo_key(sale.get("url", "")) or ""
+        point = geo.get(key)
         if not (isinstance(point, list) and len(point) == 2):
             continue
+        mark = hashlib.sha1(key.lower().encode()).hexdigest()[:10]
+        if mark in seen:
+            continue
+        seen.append(mark)
         lon, lat = round(float(point[0]), 5), round(float(point[1]), 5)
-        if any(abs(lon - h[0]) < 3e-4 and abs(lat - h[1]) < 3e-4 for h in history + added):
+        near = [h for h in unclaimed if abs(lon - h[0]) < 3e-4 and abs(lat - h[1]) < 3e-4]
+        if near:   # each point stands for one sale only
+            unclaimed.remove(min(near, key=lambda h: math.hypot(lon - h[0], lat - h[1])))
             continue
         added.append((lon, lat, year))
-    if not added or not history:
+    if seen == before:
         return history
     history = history + added
-    text = path.read_text(encoding="utf-8")
     head = text[:text.index('"points": [')]
     body = ",\n".join(f"    [{lon}, {lat}, {yr}]" for lon, lat, yr in history)
-    path.write_text(f'{head}"points": [\n{body}\n  ]\n}}\n', encoding="utf-8", newline="\n")
+    path.write_text(f'{head}"points": [\n{body}\n  ],\n  "seen": {json.dumps(seen)}\n}}\n',
+                    encoding="utf-8", newline="\n")
     print(f"sold-history.json: added {len(added)} new sale(s).")
     return history
 

@@ -174,6 +174,10 @@ def main() -> None:
     found = 0
     for key in todo:
         point = lookup(key)
+        if not point and cache.get(key):
+            # --recheck: a failed lookup must not erase a point we have.
+            print(f"{one_line(key)} -> not found; keeping the saved point")
+            continue
         cache[key] = point
         if point:
             found += 1

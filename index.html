@@ -3162,6 +3162,13 @@
       });
     })();
   </script>
+  <script>
+    // An open house line goes once the open house is over, rather than
+    // waiting for the next daily update (tools/render-listings.py dates it).
+    document.querySelectorAll('.oh-when[data-end]').forEach(function (el) {
+      if (new Date() > new Date(el.dataset.end)) el.remove();
+    });
+  </script>
 
 </body>
 </html>

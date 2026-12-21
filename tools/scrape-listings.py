@@ -33,6 +33,7 @@ Usage:
 import argparse
 import datetime
 import gzip
+import http.client
 import json
 import os
 import pathlib
@@ -427,7 +428,8 @@ def mirror_photos(listings: list[dict], folder: pathlib.Path, size: str,
         if not path.exists():
             try:
                 data = fetch_image(f"{shot['source']}{box}.jpg", timeout)
-            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            except (urllib.error.URLError, http.client.HTTPException, TimeoutError,
+                    OSError, ValueError) as exc:
                 failed += 1
                 log(f"WARNING: {box} photo for {address} failed ({exc}).")
                 return None

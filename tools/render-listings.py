@@ -341,6 +341,16 @@ def open_house_line(value: str) -> str | None:
     return f"Open {day} &middot; {clock(start, not same_half)}&ndash;{clock(end)}"
 
 
+def open_house_tag(value: str) -> str:
+    """The open house line as markup, or "". data-end is when it is over, so
+    index.html can drop the line then instead of leaving it to the next run."""
+    line = open_house_line(value)
+    if not line:
+        return ""
+    _, end = parse_open_house(value)
+    return f'<span class="oh-when" data-end="{end:%Y-%m-%dT%H:%M}">{line}</span>'
+
+
 def spec_parts(record: dict) -> list[str]:
     """Area / beds / baths / sqft - the pieces every row shares."""
     parts = []
@@ -510,10 +520,9 @@ def render_group(group: list[dict], off_map: set = frozenset()) -> list[str]:
                 f'{esc(first["address"])}{new}</a>',
                 f'<span class="row-sub">{meta_line(first)} &middot; for sale or lease</span>'
                 if sales and rents else f'<span class="row-sub">{meta_line(first)}</span>']
-        showing = next((open_house_line(l.get("openHouse", "")) for l in group
-                        if open_house_line(l.get("openHouse", ""))), None)
+        showing = next(filter(None, (open_house_tag(l.get("openHouse", "")) for l in group)), "")
         if showing:
-            text.append(f'<span class="oh-when">{showing}</span>')
+            text.append(showing)
     else:
         # Specs every unit shares go on the building's line; ones that differ
         # are left to each unit's own page.
@@ -578,9 +587,9 @@ def render_row(listing: dict, number: int, off_map: set = frozenset()) -> list[s
         address = f'<span class="row-main">{esc(listing["address"])}</span>'
     text = [address,
             f'<span class="row-sub">{meta_line(listing)}</span>']
-    showing = open_house_line(listing.get("openHouse", ""))
+    showing = open_house_tag(listing.get("openHouse", ""))
     if showing:
-        text.append(f'<span class="oh-when">{showing}</span>')
+        text.append(showing)
     row_class = "row" if is_active(listing) else "row is-pending"
     return [
         f'{INDENT}<a class="{row_class}"{home_attr(listing, off_map, bundle=True)} {row_link(listing)}>',
@@ -926,11 +935,19 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
     live_reveal = [point for point in live_off if near(point)]
     sold_reveal = [point for point in sold_off if near(point)]
 
+    # What the dots on the map are: for sale, for lease, or some of each.
+    def deal_of(keys: set) -> str:
+        kinds = {bool(listing.get("rental")) for listing in listings
+                 if building_key(geo_key(listing.get("url", ""))) in keys}
+        return ("for sale or lease" if len(kinds) == 2
+                else "for lease" if True in kinds else "for sale")
+
     # A screen reader gets the summary a sighted reader takes from the
     # picture, since the picture itself says nothing out loud.
+    shown_deal = deal_of({key for _, _, key in live_points})
     parts = [f"{count} {one if count == 1 else many}" for count, one, many in (
-        (sum(units.get(k, 1) for _, _, k in live_points), "listing for sale",
-         "listings for sale"),
+        (sum(units.get(k, 1) for _, _, k in live_points), f"listing {shown_deal}",
+         f"listings {shown_deal}"),
         (len(sold_points), "recent sale", "recent sales")) if count]
     described = " and ".join(parts)
 
@@ -1078,9 +1095,10 @@ def render_map(listings: list[dict], sales: list[dict], geo: dict,
 
     keys = []
     # Each key only when the map actually shows a dot of that color.
-    if any(key not in pending for _, _, key in live_points):
+    open_keys = {key for _, _, key in live_points if key not in pending}
+    if open_keys:
         keys.append('<span class="map-key"><i class="map-dot is-live"></i>'
-                    "For sale</span>")
+                    f"{deal_of(open_keys).capitalize()}</span>")
     if statuses and any(key in pending for _, _, key in live_points):
         keys.append('<span class="map-key"><i class="map-dot is-pending"></i>'
                     f'{esc(" / ".join(statuses))}</span>')
