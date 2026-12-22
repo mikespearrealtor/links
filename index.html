@@ -1351,8 +1351,25 @@
        so it is clear which one a click will open. Lit from the map, all of
        them do - the marker stands for every unit. */
     @media (hover: hover) {
-      .row.is-building:hover .row-unit:not(:hover) { text-decoration-color: var(--faint); }
+      .row.is-building:not(.is-called):hover .row-unit:not(:hover) { text-decoration-color: var(--faint); }
     }
+    /* Its marker was clicked and the page has just scrolled here: a soft
+       panel in the page's own ink says which row, then fades. It reaches
+       past the text on both sides so the row itself does not shift. */
+    .row.is-building { position: relative; isolation: isolate; }
+    .row.is-building::before {
+      content: "";
+      position: absolute;
+      inset: 0 -14px;
+      z-index: -1;
+      border-radius: 8px;
+      background: var(--text);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.7s ease;
+    }
+    .row.is-building.is-called::before { opacity: 0.14; transition-duration: 0.25s; }
+    [data-theme="light"] .row.is-building.is-called::before { opacity: 0.08; }
     @media (hover: hover) {
       .row-unit:hover,
       .row-prices a:hover { text-decoration: underline; text-decoration-color: var(--hint); text-underline-offset: 3px; }
@@ -2599,6 +2616,29 @@
       var reduce = window.matchMedia &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+      // True while the page is scrolling itself to a building's row, so the
+      // sold map can tell that from a reader scrolling to it. It ends once
+      // the scrolling has been quiet for a moment, or the reader takes over.
+      var gliding = false, glideTimer = null;
+      function glideEnd() {
+        clearTimeout(glideTimer);
+        gliding = false;
+      }
+      function glideTo(row) {
+        gliding = true;
+        clearTimeout(glideTimer);
+        glideTimer = setTimeout(glideEnd, 500);
+        row.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      }
+      window.addEventListener('scroll', function () {
+        if (!gliding) return;
+        clearTimeout(glideTimer);
+        glideTimer = setTimeout(glideEnd, 200);
+      }, { passive: true });
+      ['wheel', 'touchmove', 'keydown'].forEach(function (type) {
+        window.addEventListener(type, glideEnd, { passive: true });
+      });
+
       Array.prototype.forEach.call(
         document.querySelectorAll('section.group'), function (section) {
           var map = section.querySelector('svg.map');
@@ -2932,6 +2972,7 @@
               if (fraf) cancelAnimationFrame(fraf);
               hist.removeEventListener('animationend', landed);
               if (io) io.disconnect();
+              window.removeEventListener('scroll', later);
               intro = null;
               map.classList.remove('intro-wait', 'intro-on');
               if (legend) legend.classList.remove('is-held');
@@ -2974,8 +3015,27 @@
               }, tagsGone + TAG_OUT + 50));
               timers.push(setTimeout(stop, endAt));
             }
+            // Plays when a reader scrolls to the map. If the page brought it
+            // into view by itself on the way to a building's row, it waits for
+            // their next scroll down.
+            var inView = false, lastY = 0;
+            function start() {
+              window.removeEventListener('scroll', later);
+              io.disconnect();
+              io = null;
+              play();
+            }
+            function later() {
+              var down = window.scrollY > lastY;
+              lastY = window.scrollY;
+              if (inView && down && !gliding) start();
+            }
             io = new IntersectionObserver(function (es) {
-              if (es[0].isIntersecting) { io.disconnect(); io = null; play(); }
+              inView = es[es.length - 1].isIntersecting;
+              if (!inView) return;
+              if (!gliding) { start(); return; }
+              lastY = window.scrollY;
+              window.addEventListener('scroll', later, { passive: true });
             }, { threshold: 0.5 });
             io.observe(map);
           })();
@@ -3029,7 +3089,7 @@
           // the row out from under the pointer, so the highlight is held for a
           // moment instead of ending with the hover. Leaving the page is not
           // at stake, so a first tap is enough.
-          var letGo = null;
+          var letGo = null, calledAt = 0;
           function scrollOnClick(pair, targets) {
             pair.hits.forEach(function (hit) {
               var touch = false;
@@ -3040,15 +3100,16 @@
                 if (dragged) return;
                 if (letGo) letGo();
                 pair.held = true;
+                calledAt = Date.now();
                 light(targets, true);
-                pair.rows[0].scrollIntoView({
-                  block: 'center', behavior: reduce ? 'auto' : 'smooth'
-                });
+                pair.rows[0].classList.add('is-called');
+                glideTo(pair.rows[0]);
                 var timer = setTimeout(function () { letGo(); }, 3000);
                 letGo = function () {
                   clearTimeout(timer);
                   letGo = null;
                   pair.held = false;
+                  pair.rows[0].classList.remove('is-called');
                   // Still under a mouse: the hover keeps it lit from here.
                   if (!touch && pair.hits.concat(pair.rows).some(function (el) {
                     return el.matches(':hover');
@@ -3096,15 +3157,22 @@
               return;
             }
 
-            function on() {
-              // Pointing at another home ends a building's held highlight.
-              if (letGo && !pair.held) letGo();
+            function on(e) {
+              // While a building's highlight is held, the scroll slides other
+              // dots and rows under a mouse that never moved, and the way to
+              // its links crosses more rows; none of that ends it. Going back
+              // to the map and pointing at another dot does.
+              if (letGo && !pair.held) {
+                if (!e.currentTarget.classList.contains('map-hit') ||
+                    Date.now() - calledAt < 1000) return;
+                letGo();
+              }
               light(targets, true);
               if (offDot) zoom(boxFor(+offDot.getAttribute('cx'),
                                       +offDot.getAttribute('cy')));
             }
             function off() {
-              if (pair.held) return;
+              if (letGo) return;
               light(targets, false);
               if (offDot) zoom(home);
             }
