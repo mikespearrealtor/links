@@ -326,7 +326,7 @@ def short_alt(alt: str, address: str, i: int) -> str:
     return alt if alt else (f"{address}" if i == 0 else f"{address}, photo {i + 1}")
 
 
-def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
+def render(l: dict, slug: str, map_html: str | None, others: str = "", also: str = "") -> str:
     d = l.get("details") or {}
     address = l["address"]
     city, zip_ = place_of(l.get("url", ""))
@@ -439,7 +439,7 @@ def render(l: dict, slug: str, map_html: str | None, others: str = "") -> str:
         "area": esc(area),
         "solo": "" if grid else " solo",
         "price": price,
-        "specs": spec_html,
+        "specs": spec_html + also,
         "open_house": oh,
         "listed": esc(l.get("listedDate") or ""),
         "facts": facts_html,
@@ -468,6 +468,21 @@ def building_of(l: dict) -> str:
     m = re.search(r"/homedetails/([^/]+)/", l.get("url") or "")
     key = m.group(1) if m else (l.get("address") or "")
     return re.sub(r"-(?:Unit|Apt|Ste|Suite|No)-[A-Za-z0-9]+(?=-)", "", key, flags=re.I)
+
+
+def also_line(l: dict, listings: list[dict]) -> str:
+    """For a home listed both for sale and for lease: one line under the
+    specs with the other price, linked to its page. Left off unless the other
+    listing is Active, so nobody is sent to one they can't have."""
+    for o in listings:
+        if (o is not l and o.get("price") and o["address"] == l["address"]
+                and building_of(o) == building_of(l)
+                and bool(o.get("rental")) != bool(l.get("rental"))
+                and (o.get("status") or "Active").strip().lower() == "active"):
+            words, per = ("lease", "/mo") if o.get("rental") else ("sale", "")
+            return (f'<span class="also">Also for {words} at '
+                    f'<a href="/homes/{page_slug(o, listings)}/">{money(o["price"])}{per}</a></span>')
+    return ""
 
 
 def others_block(l: dict, listings: list[dict]) -> str:
@@ -592,7 +607,7 @@ def main() -> None:
         slug = page_slug(l, listings)
         # The map is of the home, so a sale and a lease share one.
         mp = MAPS / f"{slug_of(l['address'])}.html"
-        page = render(l, slug, mp.read_text(encoding="utf-8") if mp.exists() else None, others_block(l, listings))
+        page = render(l, slug, mp.read_text(encoding="utf-8") if mp.exists() else None, others_block(l, listings), also_line(l, listings))
         page, buildings = split_buildings(page, slug)
         out = PAGES / slug / "index.html"
         out.parent.mkdir(exist_ok=True)
