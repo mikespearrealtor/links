@@ -495,7 +495,10 @@ def others_block(l: dict, listings: list[dict]) -> str:
     the homepage: a home for sale and for lease shows both prices, and
     several units show the building once with each unit as a small link.
     Otherwise four rentals in one building took four of the tiles."""
+    # A home's other listing (its lease, on the sale page) isn't another home;
+    # also_line links it by the price instead.
     pool = [o for o in listings if o is not l
+            and not (o["address"] == l["address"] and building_of(o) == building_of(l))
             and o.get("price") and o.get("address")]
     if not pool:
         return ""
