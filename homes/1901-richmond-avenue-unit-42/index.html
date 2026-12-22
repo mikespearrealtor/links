@@ -67,8 +67,11 @@
       --rule: #2b2b2b;
       --hint: #ffffff;
       --faint: #555555;
-      --tile-bg: #141414;
-      --tile-hover-bg: #141414;
+      /* Tile fills are see-through on purpose: over a solid fill, Windows
+         Chrome draws text heavier, so its weight jumped on hover. These come
+         out as #141414, and #f5f5f5 in the light theme. */
+      --tile-bg: rgba(255,255,255,.041);
+      --tile-hover-bg: rgba(255,255,255,.041);
       --tile-border: #2b2b2b;
       --tile-sub: #8a8a8a;
       --ph-bg: #111111;
@@ -87,7 +90,7 @@
       --hint: #0a0a0a;
       --faint: #bbbbbb;
       --tile-bg: transparent;
-      --tile-hover-bg: #f5f5f5;
+      --tile-hover-bg: rgba(0,0,0,.039);
       --tile-border: #dddddd;
       --tile-sub: #767676;
       --ph-bg: #f2f2f2;
