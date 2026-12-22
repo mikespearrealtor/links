@@ -305,9 +305,15 @@
     /* Light theme: the map fades into the page above and below it, and still
        runs edge to edge across the window. */
     [data-theme="light"] .hood { margin-top: 0; }
-    [data-theme="light"] .lm .lm-wide {
-      -webkit-mask-image: linear-gradient(to bottom, transparent, #000 80px, #000 calc(100% - 80px), transparent);
-      mask-image: linear-gradient(to bottom, transparent, #000 80px, #000 calc(100% - 80px), transparent);
+    /* White laid over the map's edges, not a mask on the map: they look the
+       same on this white band, but a mask makes the graphics chip redraw the
+       whole map through it, which stuttered the scroll on the way down. */
+    .lm::before, .lm::after { content: ""; position: absolute; z-index: 1; pointer-events: none; display: none; }
+    .lm-ctl, .lm-credit, .sw-hint { z-index: 2; }
+    @media (min-width: 900px) {
+      [data-theme="light"] .lm::before, [data-theme="light"] .lm::after { display: block; left: 0; right: 0; height: 80px; }
+      .lm::before { top: 0; background: linear-gradient(to bottom, #fff, rgba(255,255,255,0)); }
+      .lm::after { bottom: 0; background: linear-gradient(to top, #fff, rgba(255,255,255,0)); }
     }
     [data-theme="light"] .lm-credit { background: none; bottom: 24px; }
     /* Over the map's bottom-left corner (the map keeps its places out of
@@ -410,12 +416,12 @@
       .lm { --mh: min(700px, 80svh); }
       /* under the strip, which would scroll the corner away */
       .lm-ctl { position: static; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 10px 22px; margin: 14px 26px 0; }
-      [data-theme="light"] .lm .lm-wide { -webkit-mask-image: none; mask-image: none; }
       .sw {
         overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
-        -webkit-mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
-        mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
       }
+      .lm::before, .lm::after { display: block; top: 0; bottom: 0; width: 22px; }
+      .lm::before { left: 0; background: linear-gradient(to right, #fff, rgba(255,255,255,0)); }
+      .lm::after { right: 0; background: linear-gradient(to left, #fff, rgba(255,255,255,0)); }
       .sw::-webkit-scrollbar { display: none; }
       .sw .lm-wide { height: var(--mh) !important; width: calc(var(--mh) * var(--ar, 2.2)) !important; max-width: none; }
       .lm-credit { background: rgba(255,255,255,.85); bottom: 8px; }
