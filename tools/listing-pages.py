@@ -529,7 +529,8 @@ def others_block(l: dict, listings: list[dict]) -> str:
         if same_home:
             # One home for sale and for lease: the sale leads.
             lead = next((x for x in group if not x.get("rental")), o)
-            prices = " ".join(f'<a href="{href(x)}">{"or " if i else ""}{price(x)}</a>'
+            per_mo = '<span class="per">/mo</span>'
+            prices = " ".join(f'<a href="{href(x)}">{"or " if i else ""}{money(x["price"])}{per_mo if x.get("rental") else ""}</a>'
                               for i, x in enumerate(sorted(group, key=lambda x: bool(x.get("rental")))))
             tiles.append(f'<div class="og is-home"><a class="im" href="{href(lead)}" tabindex="-1" aria-hidden="true">{image(lead)}</a>'
                          f'<div class="tx"><a class="ad" href="{href(lead)}">{esc(o["address"])}</a>'
