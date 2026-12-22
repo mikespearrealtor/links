@@ -3024,6 +3024,41 @@
             });
           }
 
+          // A building of several units has no one page to open, so its marker
+          // scrolls to its row, where each unit has a link. The scroll carries
+          // the row out from under the pointer, so the highlight is held for a
+          // moment instead of ending with the hover. Leaving the page is not
+          // at stake, so a first tap is enough.
+          var letGo = null;
+          function scrollOnClick(pair, targets) {
+            pair.hits.forEach(function (hit) {
+              var touch = false;
+              hit.addEventListener('pointerdown', function (e) {
+                touch = e.pointerType === 'touch';
+              });
+              hit.addEventListener('click', function () {
+                if (dragged) return;
+                if (letGo) letGo();
+                pair.held = true;
+                light(targets, true);
+                pair.rows[0].scrollIntoView({
+                  block: 'center', behavior: reduce ? 'auto' : 'smooth'
+                });
+                var timer = setTimeout(function () { letGo(); }, 3000);
+                letGo = function () {
+                  clearTimeout(timer);
+                  letGo = null;
+                  pair.held = false;
+                  // Still under a mouse: the hover keeps it lit from here.
+                  if (!touch && pair.hits.concat(pair.rows).some(function (el) {
+                    return el.matches(':hover');
+                  })) return;
+                  light(targets, false);
+                };
+              });
+            });
+          }
+
           var moreRow = section.querySelector('a.row-more');
 
           Object.keys(pairs).forEach(function (key) {
@@ -3062,11 +3097,14 @@
             }
 
             function on() {
+              // Pointing at another home ends a building's held highlight.
+              if (letGo && !pair.held) letGo();
               light(targets, true);
               if (offDot) zoom(boxFor(+offDot.getAttribute('cx'),
                                       +offDot.getAttribute('cy')));
             }
             function off() {
+              if (pair.held) return;
               light(targets, false);
               if (offDot) zoom(home);
             }
@@ -3087,10 +3125,11 @@
             });
             // A grouped row is a <div>: a home for sale and lease opens the
             // sale; a building of several units has no one page, so its marker
-            // only lights its row.
+            // scrolls to its row.
             var lead = pair.rows[0].href ? pair.rows[0]
               : pair.rows[0].querySelector('a.row-main');
-            openOnClick(pair, lead && lead.href);
+            if (lead) openOnClick(pair, lead.href);
+            else scrollOnClick(pair, targets);
             // A home for sale and lease is a <div> holding two links; a click
             // anywhere else on it opens the sale, like a whole-row link.
             pair.rows.forEach(function (row) {
