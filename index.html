@@ -269,6 +269,10 @@
       padding: 0 26px 44px;
       max-width: 560px;
     }
+    /* Upright tablets: the photo runs the full width, so the page does too. */
+    @media (min-width: 600px) and (max-width: 899px) {
+      .content { max-width: none; }
+    }
 
     .name {
       display: flex;
@@ -1205,6 +1209,11 @@
       .hero img {
         object-position: 50% 15%;
       }
+      /* A tall window (a big iPad held upright) shows a narrow slice of the
+         photo; take it from further left so no ear or shoulder is cut. */
+      @media (orientation: portrait) {
+        .hero img { object-position: 35% 15%; }
+      }
 
       /* The photo's inner edge fades into the page, as on the listing
          pages; eased, so there's no line where it ends. */
@@ -1911,6 +1920,13 @@
     .map-legend.is-filter .map-key[aria-pressed="true"] { opacity: 1; }
     .map-legend.is-filter .map-key[aria-pressed="true"] { color: var(--text); }
     .map.only-recent .hd.old { display: none; }
+    /* Tablets: finger-sized targets for the unit links and the sold filters. */
+    @media (min-width: 600px) and (pointer: coarse) {
+      .row-units { margin-top: 0; margin-bottom: -10px; }
+      .row-unit { display: inline-block; padding: 11px 0; }
+      .map-legend.is-filter { margin: 0 0 -8px; }
+      .map-legend.is-filter .map-key { padding: 14px 0; }
+    }
     /* The count is the last thing in: it comes up as the opening ends. */
     .map-legend.is-held { opacity: 0; }
     .map-legend { transition: opacity 0.5s ease; }
