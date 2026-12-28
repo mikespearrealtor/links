@@ -115,7 +115,8 @@
       background: linear-gradient(to bottom, rgba(0,0,0,.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 48%, var(--hero-fade) 100%);
     }
     .back {
-      position: absolute; top: 18px; left: 20px; z-index: 3;
+      /* padding = a roomier click area; the text still sits at 18px / 20px */
+      position: absolute; top: 4px; left: 4px; padding: 14px 16px; z-index: 3;
       color: #fff; text-decoration: none; font-size: 13px;
       display: flex; align-items: center; gap: 7px;
       filter: drop-shadow(0 1px 6px rgba(0,0,0,.5));
@@ -924,11 +925,17 @@
           open(+a.dataset.i);
         });
       });
-      document.querySelector('.hero').addEventListener('click', function (e) {
-        if (e.target.closest('.back, .theme-toggle, .hx')) return;
+      var hero = document.querySelector('.hero'), pressed = null;
+      function onPhoto(t) {
+        if (t.closest('.back, .theme-toggle, .hx')) return false;
         // On a computer the left side is text, not photo.
-        if (e.target.closest('.hero-text') && matchMedia('(min-width: 900px)').matches) return;
-        open(0);
+        return !(t.closest('.hero-text') && matchMedia('(min-width: 900px)').matches);
+      }
+      // A press that starts on the link or text and slips off before release
+      // is reported as a click on the whole hero, so check where it began too.
+      hero.addEventListener('pointerdown', function (e) { pressed = e.target; });
+      hero.addEventListener('click', function (e) {
+        if (onPhoto(e.target) && (!pressed || onPhoto(pressed))) open(0);
       });
     })();
     // Phones and upright tablets: the computer map in a sideways strip. It is trimmed to what a
