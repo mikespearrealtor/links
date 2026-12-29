@@ -85,81 +85,6 @@
     }
   },
   {
-    "address": "1613 Prospect Street",
-    "area": "Southmore",
-    "beds": 3,
-    "baths": 2.5,
-    "sqft": 2525,
-    "price": 590000,
-    "status": "Pending",
-    "listedDate": "2026-11-16",
-    "url": "https://www.compass.com/homedetails/1613-Prospect-St-Houston-TX-77004/ALG9N_pid/",
-    "photo": "https://www.compass.com/m/85fc936affa7fedfaa044b9105ced6a36d79806f5b5f578d133f298254ef67db/1024x768.jpg",
-    "photos": [
-      {
-        "src": "listing-photos/85fc936affa7fedf-2048x1536.jpg",
-        "alt": "Charming brick home with a modern design features a spacious driveway, lush landscaping, and distinctive garage doors, offering both curb appeal and convenience. With first floor living and all bedrooms up, this is a rare find!",
-        "thumb": "listing-photos/85fc936affa7fedf-640x480.jpg",
-        "mid": "listing-photos/85fc936affa7fedf-1280x960.jpg"
-      },
-      {
-        "src": "listing-photos/26afc9cd577bbc03-2048x1536.jpg",
-        "alt": "This roomy living room with warm hardwood floors, a brick fireplace, and abundant natural light offers plenty of room for gatherings, and direct access to back patio.",
-        "thumb": "listing-photos/26afc9cd577bbc03-640x480.jpg"
-      },
-      {
-        "src": "listing-photos/a03448c4c94aab5b-2048x1536.jpg",
-        "alt": "Spacious and open kitchen with warm wood cabinetry, exposed brick backsplash, and sleek stainless steel appliances, complemented by a modern range hood and an inviting breakfast bar with gas cooktop",
-        "thumb": "listing-photos/a03448c4c94aab5b-640x480.jpg"
-      },
-      {
-        "src": "listing-photos/739cd786465c8530-2048x1536.jpg",
-        "alt": "The primary bedroom features elegant hardwood floors, abundant natural light through large windows, and a cozy ambiance enhanced by a tray ceiling with fan.",
-        "thumb": "listing-photos/739cd786465c8530-640x480.jpg"
-      },
-      {
-        "src": "listing-photos/9e8821b4b8f1dd15-2048x1536.jpg",
-        "alt": "The large primary bathroom features a rustic brick accent wall, elegant wooden cabinetry, and modern light fixtures, offering ample counter space and storage.",
-        "thumb": "listing-photos/9e8821b4b8f1dd15-640x480.jpg"
-      },
-      {
-        "src": "listing-photos/4e5d231709b3cf2b-2048x1536.jpg",
-        "alt": "The large pavered patio offers room for cozy seating, perfect for outdoor relaxation and entertaining, extending the usable living space of the home.",
-        "thumb": "listing-photos/4e5d231709b3cf2b-640x480.jpg"
-      },
-      {
-        "src": "listing-photos/f63f5ff07905c731-2048x1536.jpg",
-        "alt": "The main entrance with a brick facade shows the artificial turf along the side of the home, perfect for pets or direct access to the backyard.",
-        "thumb": "listing-photos/f63f5ff07905c731-640x480.jpg"
-      },
-      {
-        "src": "listing-photos/8f278fdae6ddedca-2048x1536.jpg",
-        "alt": "Inviting entryway with a stylish dark wood door and hardwood flooring offer a welcoming ambiance.",
-        "thumb": "listing-photos/8f278fdae6ddedca-640x480.jpg"
-      },
-      {
-        "src": "listing-photos/2cafd288ce15f21e-2048x1536.jpg",
-        "alt": "Just inside both the front door and the garage door is this mudroom with built-in storage and coat hooks, leading to a charming bathroom featuring an exposed brick wall and modern fixtures.",
-        "thumb": "listing-photos/2cafd288ce15f21e-640x480.jpg"
-      }
-    ],
-    "photoCount": 38,
-    "details": {
-      "propertyType": "Single Family",
-      "stories": 2,
-      "lotSqft": 2495,
-      "yearBuilt": 2014,
-      "garage": 2,
-      "pricePerSqft": 234,
-      "features": [
-        "Fireplace",
-        "Hardwood Floors",
-        "High Ceilings",
-        "Soaking Tub"
-      ]
-    }
-  },
-  {
     "address": "126 North Sidney Street",
     "area": "Second Ward",
     "beds": 3,
@@ -219,13 +144,13 @@
       }
     ],
     "photoCount": 31,
+    "openHouse": "2027-01-03T14:00/16:00",
     "details": {
       "propertyType": "Single Family",
       "stories": 3,
       "lotSqft": 2069,
       "yearBuilt": 2026,
       "garage": 2,
-      "newConstruction": true,
       "pricePerSqft": 222,
       "features": [
         "Corner Lot",
@@ -296,13 +221,13 @@
       }
     ],
     "photoCount": 35,
+    "openHouse": "2027-01-03T14:00/16:00",
     "details": {
       "propertyType": "Townhouse",
       "stories": 3,
       "lotSqft": 1532,
       "yearBuilt": 2026,
       "garage": 2,
-      "newConstruction": true,
       "pricePerSqft": 234,
       "features": [
         "Fireplace",
